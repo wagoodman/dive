@@ -31,7 +31,7 @@ ci-config: '.dive-ci'
 
 rules:
   # lowest allowable image efficiency (as a ratio between 0-1), otherwise CI validation will fail. (env: DIVE_RULES_LOWEST_EFFICIENCY)
-  lowest-efficiency: '0.9'
+  lowest-efficiency: '0.10'
 
   # highest allowable bytes wasted, otherwise CI validation will fail. (env: DIVE_RULES_HIGHEST_WASTED_BYTES)
   highest-wasted-bytes: '20MB'
