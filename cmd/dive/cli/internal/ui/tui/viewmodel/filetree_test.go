@@ -215,6 +215,97 @@ func TestFileTreeDirCollapseAll(t *testing.T) {
 	runTestCase(t, vm, width, height, nil)
 }
 
+func TestFileTreeCollapseDirPreference(t *testing.T) {
+	img := imagefixture.Load(t, "test-docker-image")
+	result, err := dive.Analyze(context.Background(), "test-docker-image", img)
+	require.NoError(t, err)
+	prefs := tui.DefaultPreferences()
+	prefs.CollapseFiletreeDirectory = true
+	vm, err := NewFileTreeViewModel(tui.Config{Analysis: result, Preferences: prefs}, 0)
+	require.NoError(t, err)
+
+	assertAllDirs := func(collapsed bool, msg string) {
+		t.Helper()
+		require.NoError(t, vm.ModelTree.VisitDepthChildFirst(func(n *filetree.FileNode) error {
+			if n.Data.FileInfo.IsDir {
+				assert.Equal(t, collapsed, n.Data.ViewInfo.Collapsed, "%s: %s", msg, n.Path())
+			}
+			return nil
+		}, nil))
+	}
+
+	assertAllDirs(true, "at startup")
+
+	// dirs only the next layer's tree has start collapsed too
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	assertAllDirs(true, "after layer change")
+
+	// the first collapse all toggle expands instead of doing nothing
+	require.NoError(t, vm.ToggleCollapseAll())
+	assertAllDirs(false, "after toggle")
+}
+
+func TestFileTreeCollapseAllAppliesToCachedTrees(t *testing.T) {
+	dir := func(name string) imagefixture.Entry { return imagefixture.Entry{Name: name, Type: tar.TypeDir} }
+	file := func(name string) imagefixture.Entry { return imagefixture.Entry{Name: name, Content: name} }
+	vm := initializeSpecViewModel(t,
+		[]imagefixture.Entry{dir("a/"), file("a/x")},
+		[]imagefixture.Entry{dir("b/"), file("b/y")},
+	)
+
+	collapsed := func(path string) bool {
+		t.Helper()
+		n, err := vm.ModelTree.GetNode(path)
+		require.NoError(t, err)
+		return n.Data.ViewInfo.Collapsed
+	}
+
+	// the layer 1 tree gets cached with /b collapsed
+	require.NoError(t, vm.ToggleCollapseAll())
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	require.True(t, collapsed("/b"))
+
+	// expanding everything on layer 0 has to reach /b too, even though only the layer 1 tree has it
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 0, 0))
+	require.NoError(t, vm.ToggleCollapseAll())
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	assert.False(t, collapsed("/b"), "stale collapse state on a cached tree")
+}
+
+func TestFileTreeManualCollapseKeptAcrossLayers(t *testing.T) {
+	dir := func(name string) imagefixture.Entry { return imagefixture.Entry{Name: name, Type: tar.TypeDir} }
+	file := func(name string) imagefixture.Entry { return imagefixture.Entry{Name: name, Content: name} }
+	vm := initializeSpecViewModel(t,
+		[]imagefixture.Entry{dir("a/"), file("a/x")},
+		[]imagefixture.Entry{dir("a/"), file("a/x"), dir("b/"), file("b/y")},
+	)
+
+	collapsed := func(path string) bool {
+		t.Helper()
+		n, err := vm.ModelTree.GetNode(path)
+		require.NoError(t, err)
+		return n.Data.ViewInfo.Collapsed
+	}
+
+	// collapse all on, then expand /a by hand: /a stays expanded on the next layer, /b follows collapse all
+	require.NoError(t, vm.ToggleCollapseAll())
+	assertPath(t, vm, "/a", "cursor")
+	require.NoError(t, vm.ToggleCollapse())
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	assert.False(t, collapsed("/a"), "hand expanded /a")
+	assert.True(t, collapsed("/b"), "/b under collapse all")
+
+	// collapse all off, then collapse /a by hand: same thing the other way around, also on a cached tree
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 0, 0))
+	require.NoError(t, vm.ToggleCollapseAll())
+	vm.ResetCursor()
+	require.NoError(t, vm.ToggleCollapse())
+	require.True(t, collapsed("/a"))
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	assert.True(t, collapsed("/a"), "hand collapsed /a")
+	assert.False(t, collapsed("/b"), "/b with collapse all off")
+}
+
 func TestFileTreeSelectLayer(t *testing.T) {
 	vm := initializeTestViewModel(t)
 

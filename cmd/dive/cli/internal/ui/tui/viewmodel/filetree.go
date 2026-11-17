@@ -54,6 +54,9 @@ func NewFileTreeViewModel(cfg tui.Config, initialLayer int) (treeViewModel *File
 	treeViewModel.unconstrainedShowAttributes = treeViewModel.ShowAttributes
 	treeViewModel.CollapseAll = cfg.Preferences.CollapseFiletreeDirectory
 	treeViewModel.ModelTree = initialTree
+	if treeViewModel.CollapseAll {
+		setCollapsed(initialTree, true)
+	}
 	treeViewModel.layerCount = len(cfg.Analysis.Image.Layers)
 	treeViewModel.comparer = comparer
 	treeViewModel.HiddenDiffTypes = make([]bool, 4)
@@ -116,6 +119,12 @@ func (vm *FileTreeViewModel) SetTreeByLayer(bottomTreeStart, bottomTreeStop, top
 	newTree, err := vm.comparer.GetTree(filetree.NewTreeIndexKey(bottomTreeStart, bottomTreeStop, topTreeStart, topTreeStop))
 	if err != nil {
 		return fmt.Errorf("unable to fetch layer tree from cache: %w", err)
+	}
+
+	// dirs this tree adds follow collapse all, the ones already shown keep their state (copied below). Cached trees
+	// are reset both ways, they may still hold the state of an earlier collapse all
+	if newTree != vm.ModelTree {
+		setCollapsed(newTree, vm.CollapseAll)
 	}
 
 	// preserve vm state on copy
@@ -333,9 +342,14 @@ func (vm *FileTreeViewModel) ToggleCollapse() error {
 // ToggleCollapseAll will collapse/expand the all directories.
 func (vm *FileTreeViewModel) ToggleCollapseAll() error {
 	vm.CollapseAll = !vm.CollapseAll
+	setCollapsed(vm.ModelTree, vm.CollapseAll)
+	return nil
+}
 
+// setCollapsed collapses or expands every directory in the tree.
+func setCollapsed(tree *filetree.FileTree, collapsed bool) {
 	visitor := func(curNode *filetree.FileNode) error {
-		curNode.Data.ViewInfo.Collapsed = vm.CollapseAll
+		curNode.Data.ViewInfo.Collapsed = collapsed
 		return nil
 	}
 
@@ -343,12 +357,10 @@ func (vm *FileTreeViewModel) ToggleCollapseAll() error {
 		return curNode.Data.FileInfo.IsDir
 	}
 
-	err := vm.ModelTree.VisitDepthChildFirst(visitor, evaluator)
+	err := tree.VisitDepthChildFirst(visitor, evaluator)
 	if err != nil {
-		log.WithFields("error", err).Debug("unable to propagate tree on ToggleCollapseAll")
+		log.WithFields("error", err).Debug("unable to propagate tree on setCollapsed")
 	}
-
-	return nil
 }
 
 // ToggleSortOrder will toggle the sort order in which files are displayed
