@@ -2,7 +2,11 @@ package app
 
 import (
 	"context"
+	"fmt"
+	"reflect"
+	"strings"
 	"testing"
+	"unsafe"
 
 	"github.com/awesome-gocui/gocui"
 	"github.com/stretchr/testify/require"
@@ -14,18 +18,22 @@ import (
 )
 
 // newTestApp lays out the app on a simulated screen without running the main loop
-func newTestApp(t *testing.T) *app {
+func newTestApp(t *testing.T, prefs ...func(*tui.Preferences)) *app {
 	analysis, err := dive.Analyze(context.Background(), "test-docker-image", imagefixture.Load(t, "test-docker-image"))
 	require.NoError(t, err)
 
 	opts := options.DefaultApplication()
 	require.NoError(t, opts.UI.Keybinding.PostLoad())
+	p := opts.TUIPreferences()
+	for _, fn := range prefs {
+		fn(&p)
+	}
 
 	g, err := gocui.NewGui(gocui.OutputSimulator, true)
 	require.NoError(t, err)
 	t.Cleanup(g.Close)
 
-	a, err := newApp(g, tui.Config{Analysis: analysis, Preferences: opts.TUIPreferences()})
+	a, err := newApp(g, tui.Config{Analysis: analysis, Preferences: p})
 	require.NoError(t, err)
 	require.NoError(t, a.layout.Layout(g))
 	return a
@@ -47,4 +55,70 @@ func TestController_filterFocus(t *testing.T) {
 	require.NoError(t, c.CloseFilterView())
 	require.Equal(t, c.views.Tree.Name(), a.gui.CurrentView().Name())
 	require.Same(t, c.views.Tree, c.views.Status.CurrentView())
+}
+
+func TestLayout_treeEndsAboveFooter(t *testing.T) {
+	cases := []struct {
+		width, height int
+		filter        bool
+	}{
+		{width: 80, height: 25},
+		// the layer column ends at 3*(rows/3), so here it ends above the tree
+		{width: 120, height: 24},
+		{width: 80, height: 25, filter: true},
+		{width: 120, height: 25, filter: true},
+	}
+	for _, tc := range cases {
+		for _, attrs := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%dx%d/filter=%v/attributes=%v", tc.width, tc.height, tc.filter, attrs), func(t *testing.T) {
+				a := newTestApp(t, func(p *tui.Preferences) { p.ShowFiletreeAttributes = attrs })
+				c := a.controller
+				resize(t, a.gui, tc.width, tc.height)
+				footer := c.views.Status.Name()
+				if tc.filter {
+					require.NoError(t, c.ToggleFilterView())
+					footer = c.views.Filter.Name()
+				}
+				require.NoError(t, a.layout.Layout(a.gui))
+
+				tree, err := a.gui.View(c.views.Tree.Name())
+				require.NoError(t, err)
+				top, err := a.gui.View(footer)
+				require.NoError(t, err)
+
+				// the tree's (invisible) bottom border is the footer's first row, so its last row is right above it
+				_, _, _, treeBottom := tree.Dimensions()
+				_, footerTop, footerRight, _ := top.Dimensions()
+				require.Equal(t, footerTop+1, treeBottom)
+				require.Equal(t, tc.width, footerRight, "laid out at the wrong size")
+
+				// the tree fills the pane, but no further
+				_, rows := tree.Size()
+				require.Equal(t, rows, nonEmptyLines(tree))
+			})
+		}
+	}
+}
+
+// resize changes the size gocui reports for the simulated screen (always 80x25). gocui has no setter, only the
+// main loop refreshes the size from the screen.
+func resize(t *testing.T, g *gocui.Gui, width, height int) {
+	t.Helper()
+	gui := reflect.ValueOf(g).Elem()
+	for name, n := range map[string]int{"maxX": width, "maxY": height} {
+		f := gui.FieldByName(name)
+		require.True(t, f.IsValid(), "gocui.Gui has no %s field", name)
+		reflect.NewAt(f.Type(), unsafe.Pointer(f.UnsafeAddr())).Elem().SetInt(int64(n))
+	}
+}
+
+// nonEmptyLines counts the rows of v that show something
+func nonEmptyLines(v *gocui.View) int {
+	var lines int
+	for _, l := range v.BufferLines() {
+		if strings.TrimSpace(l) != "" {
+			lines++
+		}
+	}
+	return lines
 }
