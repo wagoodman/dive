@@ -2,6 +2,7 @@ package viewmodel
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -13,6 +14,9 @@ import (
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/format"
 	"github.com/wagoodman/dive/internal/log"
 )
+
+// errStopVisit ends a tree walk early once the visitor found what it was looking for.
+var errStopVisit = errors.New("stop visit")
 
 // FileTreeViewModel holds the UI objects and data models for populating the right pane. Specifically, the pane that
 // shows selected layer or aggregate file ASCII tree.
@@ -306,13 +310,14 @@ func (vm *FileTreeViewModel) getAbsPositionNode() (node *filetree.FileNode) {
 	visitor := func(curNode *filetree.FileNode) error {
 		if dfsCounter == vm.TreeIndex {
 			node = curNode
+			return errStopVisit
 		}
 		dfsCounter++
 		return nil
 	}
 
 	err := vm.ModelTree.VisitDepthParentFirst(visitor, visibleRowEvaluator())
-	if err != nil {
+	if err != nil && !errors.Is(err, errStopVisit) {
 		log.WithFields("error", err).Debug("unable to propagate tree on getAbsPositionNode")
 	}
 
@@ -406,6 +411,9 @@ func (vm *FileTreeViewModel) Update(filterRegex *regexp.Regexp, width, height in
 	vm.refWidth = width
 	vm.refHeight = height
 
+	// the cursor follows the selected node when rows above it appear or disappear (filter or diff type changes)
+	selected := vm.getAbsPositionNode()
+
 	// keep the vm selection in parity with the current DiffType selection
 	err := vm.ModelTree.VisitDepthChildFirst(func(node *filetree.FileNode) error {
 		// dir sizes only count visible rows, so they change with the hidden flags
@@ -446,8 +454,52 @@ func (vm *FileTreeViewModel) Update(filterRegex *regexp.Regexp, width, height in
 		return fmt.Errorf("unable to propagate vm view tree: %w", err)
 	}
 
+	if row := vm.rowOf(selected); row >= 0 {
+		vm.TreeIndex = row
+	}
 	vm.clampCursor()
 	return nil
+}
+
+// rowOf returns the row of the given node, or of its nearest visible ancestor when it is hidden, or -1 when neither
+// is visible.
+func (vm *FileTreeViewModel) rowOf(node *filetree.FileNode) int {
+	var chain []*filetree.FileNode
+	for n := node; n != nil; n = n.Parent {
+		chain = append(chain, n)
+	}
+	if len(chain) == 0 || chain[len(chain)-1] != vm.ModelTree.Root {
+		return -1
+	}
+
+	// a row is visible when it and all of its ancestors pass the evaluator, so walk down from the root to find the
+	// deepest one that does (the root itself never takes a row)
+	visible := visibleRowEvaluator()
+	var target *filetree.FileNode
+	for i := len(chain) - 1; i >= 0 && visible(chain[i]); i-- {
+		if chain[i] != vm.ModelTree.Root {
+			target = chain[i]
+		}
+	}
+	if target == nil {
+		return -1
+	}
+
+	row := 0
+	err := vm.ModelTree.VisitDepthParentFirst(func(curNode *filetree.FileNode) error {
+		if curNode == target {
+			return errStopVisit
+		}
+		row++
+		return nil
+	}, visible)
+	if !errors.Is(err, errStopVisit) {
+		if err != nil {
+			log.WithFields("error", err).Debug("unable to propagate tree on rowOf")
+		}
+		return -1
+	}
+	return row
 }
 
 // clampCursor keeps the cursor on a visible row and inside the pane after the number of visible rows or the pane

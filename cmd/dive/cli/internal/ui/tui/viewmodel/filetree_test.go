@@ -367,6 +367,7 @@ func TestFileTreeSortBySizeWithHiddenRows(t *testing.T) {
 	require.NoError(t, vm.ToggleSortOrder())
 	vm.ToggleShowDiffType(filetree.Unmodified)
 	require.NoError(t, vm.Update(nil, width, height))
+	vm.ResetCursor()
 
 	// /a holds the most bytes but only /a/small is visible, so /b renders first and the cursor has to agree
 	rows := strings.Split(strings.TrimSuffix(vm.ViewTree.String(false), "\n"), "\n")
@@ -568,6 +569,107 @@ func TestFileTreeNavigateWithActiveFilter(t *testing.T) {
 	require.NoError(t, vm.CursorRight())
 	assert.False(t, node.Data.ViewInfo.Collapsed, "expected /etc to expand under the filter")
 	assertPath(t, vm, "/etc/network", "right under filter")
+}
+
+func TestFileTreeCursorFollowsNodeOnFilterChange(t *testing.T) {
+	vm := initializeTestViewModel(t)
+
+	width, height := 100, 1000
+	vm.Setup(0, height)
+	require.NoError(t, vm.Update(nil, width, height))
+
+	moveCursorTo(t, vm, "/etc/network")
+	require.NoError(t, vm.Update(regexp.MustCompile("network"), width, height))
+	assertPath(t, vm, "/etc/network", "after filter")
+	require.NoError(t, vm.Update(nil, width, height))
+	assertPath(t, vm, "/etc/network", "after clearing the filter")
+
+	// a node the filter hides hands the cursor to its nearest visible ancestor
+	moveCursorTo(t, vm, "/etc/group")
+	require.NoError(t, vm.Update(regexp.MustCompile("network"), width, height))
+	assertPath(t, vm, "/etc", "filtered out")
+}
+
+// initializeDiffTypesViewModel has, as layer 1 shows it: /a and /a/x modified, /b modified, /b/n added, /b/y
+// unmodified, /c and its files added. Layer 2 only adds /d/q.
+func initializeDiffTypesViewModel(t *testing.T) *FileTreeViewModel {
+	t.Helper()
+	dir := func(name string) imagefixture.Entry { return imagefixture.Entry{Name: name, Type: tar.TypeDir} }
+	file := func(name, content string) imagefixture.Entry { return imagefixture.Entry{Name: name, Content: content} }
+	return initializeSpecViewModel(t,
+		[]imagefixture.Entry{dir("a/"), file("a/x", "x"), dir("b/"), file("b/y", "y")},
+		[]imagefixture.Entry{dir("a/"), file("a/x", "changed"), dir("b/"), file("b/n", "n"), dir("c/"), file("c/w", "w"), file("c/z", "z")},
+		[]imagefixture.Entry{dir("d/"), file("d/q", "q")},
+	)
+}
+
+func moveCursorTo(t *testing.T, vm *FileTreeViewModel, path string) {
+	t.Helper()
+	vm.ResetCursor()
+	for vm.CurrentNode().Path() != path {
+		require.True(t, vm.CursorDown(), "never reached %s", path)
+	}
+}
+
+func TestFileTreeCursorFollowsNodeOnDiffTypeChange(t *testing.T) {
+	vm := initializeDiffTypesViewModel(t)
+
+	width, height := 100, 100
+	vm.Setup(0, height)
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	require.NoError(t, vm.Update(nil, width, height))
+
+	// hiding /b/y moves /c/w up a row, the cursor goes with it
+	moveCursorTo(t, vm, "/c/w")
+	vm.ToggleShowDiffType(filetree.Unmodified)
+	require.NoError(t, vm.Update(nil, width, height))
+	assertPath(t, vm, "/c/w", "after hiding unmodified")
+
+	vm.ToggleShowDiffType(filetree.Unmodified)
+	require.NoError(t, vm.Update(nil, width, height))
+	assertPath(t, vm, "/c/w", "after showing unmodified")
+
+	// a node that gets hidden hands the cursor to its nearest visible ancestor
+	moveCursorTo(t, vm, "/b/n")
+	vm.ToggleShowDiffType(filetree.Added)
+	require.NoError(t, vm.Update(nil, width, height))
+	assertPath(t, vm, "/b", "after hiding added")
+}
+
+func TestFileTreeCursorAfterFilterWithNoMatches(t *testing.T) {
+	vm := initializeDiffTypesViewModel(t)
+
+	width, height := 100, 100
+	vm.Setup(0, height)
+	require.NoError(t, vm.Update(nil, width, height))
+	moveCursorTo(t, vm, "/b/y")
+
+	require.NoError(t, vm.Update(regexp.MustCompile("does-not-exist"), width, height))
+	assert.Nil(t, vm.CurrentNode())
+	assert.Equal(t, 0, vm.TreeIndex)
+
+	// nothing was selected to follow, the cursor lands on a real row
+	require.NoError(t, vm.Update(nil, width, height))
+	assertPath(t, vm, "/a", "after clearing the filter")
+}
+
+func TestFileTreeCursorInRangeAfterLayerChangeWithHiddenType(t *testing.T) {
+	vm := initializeDiffTypesViewModel(t)
+
+	width, height := 100, 100
+	vm.Setup(0, height)
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	vm.ToggleShowDiffType(filetree.Unmodified)
+	require.NoError(t, vm.Update(nil, width, height))
+	moveCursorTo(t, vm, "/c/z")
+
+	// layer 2 only shows /d and /d/q
+	require.NoError(t, vm.SetTreeByLayer(0, 1, 2, 2))
+	require.NoError(t, vm.Update(nil, width, height))
+	assert.LessOrEqual(t, vm.TreeIndex, vm.ModelTree.VisibleSize())
+	assert.Equal(t, vm.TreeIndex, vm.bufferIndexLowerBound+vm.bufferIndex)
+	require.NotNil(t, vm.CurrentNode())
+	assert.Contains(t, []string{"/d", "/d/q"}, vm.CurrentNode().Path())
 }
 
 func TestFileTreeNavigateWithEmptyFilterResult(t *testing.T) {
