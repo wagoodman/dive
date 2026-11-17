@@ -295,6 +295,115 @@ func TestAnalyze_FileReplacedByDir(t *testing.T) {
 	}
 }
 
+func TestAnalyze_HardlinkGroups(t *testing.T) {
+	// a and b are one inode, tar charges its bytes to a and writes b as a 0 byte link
+	base := []imagefixture.Entry{
+		{Name: "a", Content: strings.Repeat("x", 1000)},
+		{Name: "b", Type: tar.TypeLink, Linkname: "a"},
+	}
+	// a, b and c are one inode
+	three := append(base, imagefixture.Entry{Name: "c", Type: tar.TypeLink, Linkname: "a"})
+	tests := []struct {
+		name string
+		// base replaces the default first layer when set
+		base           []imagefixture.Entry
+		upper          [][]imagefixture.Entry
+		inefficiencies []Inefficiency
+	}{
+		{
+			name:  "first name removed",
+			upper: [][]imagefixture.Entry{{{Name: ".wh.a"}}},
+		},
+		{
+			name:  "first name overwritten",
+			upper: [][]imagefixture.Entry{{{Name: "a", Content: strings.Repeat("y", 1000)}}},
+		},
+		{
+			name:  "link removed",
+			upper: [][]imagefixture.Entry{{{Name: ".wh.b"}}},
+		},
+		{
+			name:           "every name removed",
+			upper:          [][]imagefixture.Entry{{{Name: ".wh.a"}}, {{Name: ".wh.b"}}},
+			inefficiencies: []Inefficiency{{Path: "/a", Count: 2, SizeBytes: 1000}},
+		},
+		{
+			name:           "first name removed then link overwritten",
+			upper:          [][]imagefixture.Entry{{{Name: ".wh.a"}}, {{Name: "b", Content: "z"}}},
+			inefficiencies: []Inefficiency{{Path: "/a", Count: 2, SizeBytes: 1000}},
+		},
+		{
+			name:  "three names, first two removed",
+			base:  three,
+			upper: [][]imagefixture.Entry{{{Name: ".wh.a"}, {Name: ".wh.b"}}},
+		},
+		{
+			name:           "three names, every name removed in separate layers",
+			base:           three,
+			upper:          [][]imagefixture.Entry{{{Name: ".wh.a"}}, {{Name: ".wh.b"}}, {{Name: ".wh.c"}}},
+			inefficiencies: []Inefficiency{{Path: "/a", Count: 2, SizeBytes: 1000}},
+		},
+		{
+			name: "group added again then first name removed",
+			upper: [][]imagefixture.Entry{
+				{{Name: "a", Content: strings.Repeat("y", 1000)}, {Name: "b", Type: tar.TypeLink, Linkname: "a"}},
+				{{Name: ".wh.a"}},
+			},
+			// only the first group's bytes are stuck, the new link still holds the second copy
+			inefficiencies: []Inefficiency{{Path: "/a", Count: 3, SizeBytes: 1000}},
+		},
+		{
+			name: "first name removed through its parent dir",
+			base: []imagefixture.Entry{
+				{Name: "d/", Type: tar.TypeDir},
+				{Name: "d/a", Content: strings.Repeat("x", 1000)},
+				{Name: "b", Type: tar.TypeLink, Linkname: "d/a"},
+			},
+			upper: [][]imagefixture.Entry{{{Name: ".wh.d"}}},
+		},
+		{
+			name:           "first name overwritten and link removed in one layer",
+			upper:          [][]imagefixture.Entry{{{Name: "a", Content: strings.Repeat("y", 1000)}, {Name: ".wh.b"}}},
+			inefficiencies: []Inefficiency{{Path: "/a", Count: 2, SizeBytes: 1000}},
+		},
+		{
+			name:  "first name replaced by a non-empty dir",
+			upper: [][]imagefixture.Entry{{{Name: "a/", Type: tar.TypeDir}, {Name: "a/c", Content: "y"}}},
+		},
+		{
+			// hand-built tars can point a link at another link, docker and go tar writers always name the first
+			name: "chained links, first two removed",
+			base: []imagefixture.Entry{
+				{Name: "a", Content: strings.Repeat("x", 1000)},
+				{Name: "b", Type: tar.TypeLink, Linkname: "a"},
+				{Name: "c", Type: tar.TypeLink, Linkname: "b"},
+			},
+			upper: [][]imagefixture.Entry{{{Name: ".wh.a"}, {Name: ".wh.b"}}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			first := base
+			if tt.base != nil {
+				first = tt.base
+			}
+			img := imagefixture.LoadSpec(t, imagefixture.Spec{
+				Format: imagefixture.OCISave,
+				Layers: append([][]imagefixture.Entry{first}, tt.upper...),
+			})
+			analysis, err := Analyze(context.Background(), "spec", img)
+			require.NoError(t, err)
+
+			assert.Equal(t, tt.inefficiencies, analysis.Inefficiencies)
+			var wasted uint64
+			for _, ineff := range tt.inefficiencies {
+				wasted += ineff.SizeBytes
+			}
+			assert.Equal(t, wasted, analysis.WastedBytes)
+		})
+	}
+}
+
 func TestAnalyze_SingleLayer(t *testing.T) {
 	// the only layer is the base, so there are no user bytes to be wasted
 	analysis, err := Analyze(context.Background(), "oci-archive-gzip", imagefixture.Load(t, "oci-archive-gzip"))
