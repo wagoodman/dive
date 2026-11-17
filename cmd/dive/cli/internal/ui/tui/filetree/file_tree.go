@@ -261,8 +261,13 @@ type compareMark struct {
 }
 
 // CompareAndMark marks the FileNodes in the owning (lower) tree with DiffType annotations when compared to the given (upper) tree.
-// The hasher is only asked for the content hash of files present in both trees (nil compares metadata only).
-func (tree *FileTree) CompareAndMark(upper *FileTree, hash ContentHasher) ([]PathError, error) {
+// The hasher is only asked for the content hash of files present in both trees (nil compares metadata only). base is
+// the unmarked bottom tree the owning tree started as, nil when the owning tree hasn't been compared against anything yet.
+func (tree *FileTree) CompareAndMark(upper, base *FileTree, hash ContentHasher) ([]PathError, error) {
+	if base == nil {
+		base = tree
+	}
+
 	// always compare relative to the original, unaltered tree.
 	originalTree := tree
 
@@ -315,9 +320,19 @@ func (tree *FileTree) CompareAndMark(upper *FileTree, hash ContentHasher) ([]Pat
 			if err != nil {
 				return failed, err
 			}
-		} else if pair.lowerNode.Data.DiffType == Unmodified || pair.lowerNode.Data.DiffType == Removed {
-			// a node an earlier top layer removed is back if this layer has it, re-derive it like an untouched one
+		} else if pair.lowerNode.Data.DiffType == Unmodified {
 			err = pair.lowerNode.deriveDiffType(pair.tentative)
+			if err != nil {
+				return failed, err
+			}
+		} else if pair.lowerNode.Data.DiffType == Removed {
+			// a node an earlier top layer removed is back. The lower payload is whatever an earlier top layer left
+			// there, so judge it against the base instead (not in the base at all means it was added)
+			if baseNode, _ := base.GetNode(pair.lowerNode.Path()); baseNode != nil {
+				err = pair.lowerNode.deriveDiffType(baseNode.compare(pair.upperNode, hash))
+			} else {
+				err = pair.lowerNode.AssignDiffType(Added)
+			}
 			if err != nil {
 				return failed, err
 			}

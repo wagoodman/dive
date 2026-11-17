@@ -45,6 +45,7 @@ type Comparer struct {
 	img        *image.Image
 	layerTrees map[int]layerTree
 	trees      map[TreeIndexKey]*FileTree
+	bases      map[int]*FileTree
 	hashes     map[file.ID]uint64
 }
 
@@ -60,6 +61,7 @@ func NewComparer(img *image.Image) *Comparer {
 		img:        img,
 		layerTrees: make(map[int]layerTree),
 		trees:      make(map[TreeIndexKey]*FileTree),
+		bases:      make(map[int]*FileTree),
 		hashes:     make(map[file.ID]uint64),
 	}
 }
@@ -75,9 +77,14 @@ func (cmp *Comparer) GetTree(key TreeIndexKey) (*FileTree, error) {
 	}
 
 	tree, _ := newTree(cmp.img, cmp.img.Layers[key.bottomTreeStop].SquashedTree)
+	var base *FileTree
 	for idx := key.topTreeStart; idx <= key.topTreeStop; idx++ {
+		// once a top layer has been compared the tree no longer holds the bottom's payloads
+		if idx > key.topTreeStart && base == nil {
+			base = cmp.baseTree(key.bottomTreeStop)
+		}
 		top := cmp.layerTree(idx)
-		pathErrors, err := tree.CompareAndMark(top.tree, cmp.contentHash)
+		pathErrors, err := tree.CompareAndMark(top.tree, base, cmp.contentHash)
 		if err != nil {
 			return nil, fmt.Errorf("failed to build tree: %w", err)
 		}
@@ -92,6 +99,16 @@ func (cmp *Comparer) GetTree(key TreeIndexKey) (*FileTree, error) {
 	}
 	cmp.trees[key] = tree
 	return tree, nil
+}
+
+// baseTree is the unmarked UI tree of a bottom range, it is only read so it is shared by every key with that bottom
+func (cmp *Comparer) baseTree(idx int) *FileTree {
+	if t, ok := cmp.bases[idx]; ok {
+		return t
+	}
+	t, _ := newTree(cmp.img, cmp.img.Layers[idx].SquashedTree)
+	cmp.bases[idx] = t
+	return t
 }
 
 func (cmp *Comparer) layerTree(idx int) layerTree {
