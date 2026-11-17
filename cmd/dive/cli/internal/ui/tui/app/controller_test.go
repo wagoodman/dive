@@ -122,3 +122,16 @@ func nonEmptyLines(v *gocui.View) int {
 	}
 	return lines
 }
+
+func TestLayout_treeFillsNarrowScreen(t *testing.T) {
+	a := newTestApp(t)
+	c := a.controller
+	resize(t, a.gui, 80, 25)
+	require.NoError(t, a.layout.Layout(a.gui))
+
+	// under 89 columns the tree takes the rest of the screen, nothing is left blank on the right
+	tree, err := a.gui.View(c.views.Tree.Name())
+	require.NoError(t, err)
+	_, _, treeRight, _ := tree.Dimensions()
+	require.Equal(t, 80, treeRight)
+}

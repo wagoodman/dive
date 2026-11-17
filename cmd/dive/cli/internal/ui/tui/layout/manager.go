@@ -123,6 +123,8 @@ func (lm *Manager) planAndLayoutColumns(g *gocui.Gui, area Area) (Area, error) {
 		// variable columns
 		if variableColumns == 0 {
 			variableColumns = 1
+			// hand its request back, it gets whatever is left instead
+			availableWidth += widths[len(widths)-1]
 			widths[len(widths)-1] = -1
 		}
 
