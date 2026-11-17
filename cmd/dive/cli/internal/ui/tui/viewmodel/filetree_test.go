@@ -378,6 +378,33 @@ func TestFileTreePageUp(t *testing.T) {
 	runTestCase(t, vm, width, height, nil)
 }
 
+func TestFileTreePageFromBottomRow(t *testing.T) {
+	vm := initializeTestViewModel(t)
+
+	width, height := 100, 10
+	vm.Setup(0, height)
+	vm.ShowAttributes = true
+	require.NoError(t, vm.Update(nil, width, height))
+
+	assertHighlighted := func(msg string) {
+		t.Helper()
+		assert.GreaterOrEqual(t, vm.bufferIndex, 0, msg)
+		assert.LessOrEqual(t, vm.bufferIndex, vm.height(), msg)
+		assert.Equal(t, vm.TreeIndex, vm.bufferIndexLowerBound+vm.bufferIndex, msg)
+	}
+
+	for vm.bufferIndex < vm.height() {
+		require.True(t, vm.CursorDown())
+	}
+	require.NoError(t, vm.PageDown())
+	assertHighlighted("page down from the bottom row")
+	require.True(t, vm.CursorDown())
+	assertHighlighted("down after page down")
+
+	require.NoError(t, vm.PageUp())
+	assertHighlighted("page up")
+}
+
 func TestFileTreeDirCursorRight(t *testing.T) {
 	vm := initializeTestViewModel(t)
 

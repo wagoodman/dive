@@ -260,12 +260,9 @@ func (vm *FileTreeViewModel) PageDown() error {
 
 	vm.bufferIndexLowerBound = nextBufferIndexLowerBound
 
-	if vm.TreeIndex < nextBufferIndexLowerBound {
-		vm.bufferIndex = 0
-		vm.TreeIndex = nextBufferIndexLowerBound
-	} else {
-		vm.bufferIndex -= newLines
-	}
+	// a full page holds height()+1 rows but the window only moved by height(), so derive the row instead of shifting it
+	vm.TreeIndex = max(vm.TreeIndex, nextBufferIndexLowerBound)
+	vm.bufferIndex = vm.TreeIndex - nextBufferIndexLowerBound
 
 	return nil
 }
@@ -287,11 +284,9 @@ func (vm *FileTreeViewModel) PageUp() error {
 	vm.bufferIndexLowerBound = nextBufferIndexLowerBound
 
 	if vm.TreeIndex > (nextBufferIndexUpperBound - 1) {
-		vm.bufferIndex = 0
 		vm.TreeIndex = nextBufferIndexLowerBound
-	} else {
-		vm.bufferIndex += newLines
 	}
+	vm.bufferIndex = vm.TreeIndex - nextBufferIndexLowerBound
 	return nil
 }
 
