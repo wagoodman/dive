@@ -57,6 +57,35 @@ func TestController_filterFocus(t *testing.T) {
 	require.Same(t, c.views.Tree, c.views.Status.CurrentView())
 }
 
+func TestController_toggleViewFromFilter(t *testing.T) {
+	a := newTestApp(t)
+	c := a.controller
+
+	// tab while typing a filter goes to the tree it filters
+	require.NoError(t, c.ToggleFilterView())
+	require.Equal(t, c.views.Filter.Name(), a.gui.CurrentView().Name())
+	require.NoError(t, c.ToggleView())
+	require.Equal(t, c.views.Tree.Name(), a.gui.CurrentView().Name())
+	require.Same(t, c.views.Tree, c.views.Status.CurrentView())
+}
+
+func TestController_toggleView(t *testing.T) {
+	a := newTestApp(t)
+	c := a.controller
+
+	// any pane in the left column goes to the tree
+	for _, name := range []string{c.views.Layer.Name(), c.views.LayerDetails.Name(), c.views.ImageDetails.Name()} {
+		_, err := a.gui.SetCurrentView(name)
+		require.NoError(t, err)
+		require.NoError(t, c.ToggleView())
+		require.Equal(t, c.views.Tree.Name(), a.gui.CurrentView().Name(), "from %s", name)
+	}
+
+	// and the tree goes back to the layer pane
+	require.NoError(t, c.ToggleView())
+	require.Equal(t, c.views.Layer.Name(), a.gui.CurrentView().Name())
+}
+
 func TestLayout_treeEndsAboveFooter(t *testing.T) {
 	cases := []struct {
 		width, height int
