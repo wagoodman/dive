@@ -219,7 +219,10 @@ func (node *FileNode) GetSize() int64 {
 		sizeBytes = node.Data.FileInfo.Size
 	} else {
 		sizer := func(curNode *FileNode) error {
-
+			// hidden rows don't count, so a tree sorted by size orders the same as its copy with hidden nodes removed
+			if curNode.Data.ViewInfo.Hidden {
+				return nil
+			}
 			if curNode.Data.DiffType != Removed || node.Data.DiffType == Removed {
 				sizeBytes += curNode.Data.FileInfo.Size
 			}

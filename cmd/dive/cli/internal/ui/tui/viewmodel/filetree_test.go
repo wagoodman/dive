@@ -249,6 +249,73 @@ func TestFileTreeSortOrderKeptAcrossLayers(t *testing.T) {
 	assert.Equal(t, filetree.SortOrder(filetree.ByName), vm.ModelTree.SortOrder)
 }
 
+func initializeSpecViewModel(t *testing.T, layers ...[]imagefixture.Entry) *FileTreeViewModel {
+	t.Helper()
+	img := imagefixture.LoadSpec(t, imagefixture.Spec{Format: imagefixture.OCISave, Compression: imagefixture.Gzip, Layers: layers})
+	analysis, err := dive.Analyze(context.Background(), "spec", img)
+	require.NoError(t, err)
+
+	vm, err := NewFileTreeViewModel(tui.Config{Analysis: analysis, Preferences: tui.DefaultPreferences()}, 0)
+	require.NoError(t, err)
+	return vm
+}
+
+func TestFileTreeSortBySizeWithHiddenRows(t *testing.T) {
+	dir := func(name string) imagefixture.Entry { return imagefixture.Entry{Name: name, Type: tar.TypeDir} }
+	file := func(name string, size int) imagefixture.Entry {
+		return imagefixture.Entry{Name: name, Content: strings.Repeat("x", size)}
+	}
+	vm := initializeSpecViewModel(t,
+		[]imagefixture.Entry{dir("a/"), file("a/big", 10_000), dir("b/")},
+		[]imagefixture.Entry{dir("a/"), file("a/small", 1), dir("b/"), file("b/medium", 100)},
+	)
+
+	width, height := 100, 100
+	vm.Setup(0, height)
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	require.NoError(t, vm.ToggleSortOrder())
+	vm.ToggleShowDiffType(filetree.Unmodified)
+	require.NoError(t, vm.Update(nil, width, height))
+
+	// /a holds the most bytes but only /a/small is visible, so /b renders first and the cursor has to agree
+	rows := strings.Split(strings.TrimSuffix(vm.ViewTree.String(false), "\n"), "\n")
+	want := []string{"/b", "/b/medium", "/a", "/a/small"}
+	require.Len(t, rows, len(want))
+	for i, p := range want {
+		if i > 0 {
+			require.True(t, vm.CursorDown())
+		}
+		assertPath(t, vm, p, "row "+rows[i])
+		assert.True(t, strings.HasSuffix(rows[i], filepath.Base(p)), "row %d renders %q", i, rows[i])
+	}
+
+	assertRows := func(msg string, want ...string) {
+		t.Helper()
+		vm.ResetCursor()
+		rows := strings.Split(strings.TrimSuffix(vm.ViewTree.String(false), "\n"), "\n")
+		require.Len(t, rows, len(want), msg)
+		for i, p := range want {
+			if i > 0 {
+				require.True(t, vm.CursorDown(), msg)
+			}
+			assertPath(t, vm, p, msg+": row "+rows[i])
+			assert.True(t, strings.HasSuffix(rows[i], filepath.Base(p)), "%s: row %d renders %q", msg, i, rows[i])
+		}
+	}
+
+	// showing them again brings back the order by full size
+	vm.ToggleShowDiffType(filetree.Unmodified)
+	require.NoError(t, vm.Update(nil, width, height))
+	assertRows("unmodified shown again", "/a", "/a/big", "/a/small", "/b", "/b/medium")
+
+	// same thing when the filter is what hides /a/big
+	require.NoError(t, vm.Update(regexp.MustCompile("small|medium"), width, height))
+	assertRows("filtered", "/b", "/b/medium", "/a", "/a/small")
+
+	require.NoError(t, vm.Update(nil, width, height))
+	assertRows("filter cleared", "/a", "/a/big", "/a/small", "/b", "/b/medium")
+}
+
 func TestFileShowAggregateChanges(t *testing.T) {
 	vm := initializeTestViewModel(t)
 

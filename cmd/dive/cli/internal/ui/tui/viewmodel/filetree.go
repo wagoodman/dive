@@ -401,6 +401,8 @@ func (vm *FileTreeViewModel) Update(filterRegex *regexp.Regexp, width, height in
 
 	// keep the vm selection in parity with the current DiffType selection
 	err := vm.ModelTree.VisitDepthChildFirst(func(node *filetree.FileNode) error {
+		// dir sizes only count visible rows, so they change with the hidden flags
+		node.Size = -1
 		node.Data.ViewInfo.Hidden = vm.HiddenDiffTypes[node.Data.DiffType]
 		visibleChild := false
 		for _, child := range node.Children {
