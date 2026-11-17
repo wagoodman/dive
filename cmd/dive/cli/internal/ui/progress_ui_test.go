@@ -53,6 +53,18 @@ func TestWriteEvents_notificationsGoToStderr(t *testing.T) {
 	assert.Contains(t, errOut.String(), "heads up")
 }
 
+func TestWriteEvents_escapesExtractNotice(t *testing.T) {
+	// what the TUI publishes when extracting a hostile file name fails, printed once the TUI is gone
+	var errOut bytes.Buffer
+	notice := partybus.Event{Type: event.Notification, Value: "extract of /a\x1b]0;pwned\a\x1b[2J: not found"}
+	require.NoError(t, writeEvents(&bytes.Buffer{}, &errOut, notice))
+
+	assert.Contains(t, errOut.String(), `extract of /a\x1b]0;pwned\a\x1b[2J: not found`)
+	assert.NotContains(t, errOut.String(), "\x1b]")
+	assert.NotContains(t, errOut.String(), "\a")
+	assert.NotContains(t, errOut.String(), "\x1b[2J")
+}
+
 // startProgressUI runs the progress UI headless: no input, output to a buffer that is only read after teardown
 func startProgressUI(t *testing.T, handlers ...bubbly.EventHandler) (*progressUI, *bytes.Buffer) {
 	t.Helper()

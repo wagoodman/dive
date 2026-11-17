@@ -86,6 +86,42 @@ func TestController_toggleView(t *testing.T) {
 	require.Equal(t, c.views.Layer.Name(), a.gui.CurrentView().Name())
 }
 
+func TestController_extractNoticeStaysOnOneRow(t *testing.T) {
+	a := newTestApp(t)
+	c := a.controller
+
+	// a missing path fails the extract, the notice still names it
+	require.NoError(t, c.onFileTreeViewExtract("/no\nsuch"))
+
+	status, err := a.gui.View(c.views.Status.Name())
+	require.NoError(t, err)
+	require.Contains(t, status.BufferLines()[0], `extract of /no\nsuch failed`)
+}
+
+func TestController_extractNoticeEscapesPath(t *testing.T) {
+	a := newTestApp(t)
+	c := a.controller
+
+	require.NoError(t, c.onFileTreeViewExtract("/a\x1b]0;pwned\a\x1b[31mred"))
+
+	status, err := a.gui.View(c.views.Status.Name())
+	require.NoError(t, err)
+	require.Contains(t, status.BufferLines()[0], `extract of /a\x1b]0;pwned\a\x1b[31mred failed`)
+}
+
+func TestController_extractSuccessNotice(t *testing.T) {
+	a := newTestApp(t)
+	c := a.controller
+	dst := t.TempDir()
+	t.Chdir(dst)
+
+	require.NoError(t, c.onFileTreeViewExtract("/etc/passwd"))
+
+	status, err := a.gui.View(c.views.Status.Name())
+	require.NoError(t, err)
+	require.Contains(t, status.BufferLines()[0], "extracted /etc/passwd to "+dst)
+}
+
 func TestLayout_treeEndsAboveFooter(t *testing.T) {
 	cases := []struct {
 		width, height int
