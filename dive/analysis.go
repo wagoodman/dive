@@ -143,7 +143,8 @@ type pathEfficiency struct {
 //
 // It walks the leaf paths of every layer's own tree. A path a layer removes is an occurrence that sets its final
 // size to 0. Removal is anything that makes a path seen in a lower layer disappear from this layer's squashed tree:
-// a whiteout of the file or of a parent dir, an opaque dir, or a file or link put in place of a parent dir.
+// a whiteout of the file or of a parent dir, an opaque dir, or a file or link put in place of a parent dir. A dir put
+// in place of the file removes it too, though the path stays.
 func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Inefficiency, error) {
 	byPath := make(map[file.Path]*pathEfficiency)
 	var order []file.Path
@@ -160,9 +161,20 @@ func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Ineffici
 		data.final = size
 	}
 
+	remove := func(p file.Path) {
+		if data, ok := byPath[p]; ok {
+			data.count++
+			data.final = 0
+		}
+	}
+
 	for i, l := range img.Layers {
 		if err := ctx.Err(); err != nil {
 			return 0, nil, err
+		}
+		var lower filetree.Reader
+		if i > 0 {
+			lower = img.Layers[i-1].SquashedTree
 		}
 		// paths of this layer that may hide lower paths: whiteout targets, opaque dirs and non-dirs
 		var roots []file.Path
@@ -178,6 +190,10 @@ func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Ineffici
 				return nil
 			}
 			if !leaf {
+				// a dir with children put in place of a lower file still removes that file, though the path stays
+				if lower != nil && wasNonDir(lower, p) {
+					remove(p)
+				}
 				return nil
 			}
 			if n.FileType != file.TypeDirectory {
@@ -189,14 +205,11 @@ func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Ineffici
 		if err != nil {
 			return 0, nil, fmt.Errorf("unable to walk layer %d: %w", i, err)
 		}
-		if i == 0 {
+		if lower == nil {
 			continue
 		}
-		for _, p := range removedPaths(img.Layers[i-1].SquashedTree, l.SquashedTree, roots) {
-			if data, ok := byPath[p]; ok {
-				data.count++
-				data.final = 0
-			}
+		for _, p := range removedPaths(lower, l.SquashedTree, roots) {
+			remove(p)
 		}
 	}
 
@@ -252,6 +265,12 @@ func removedPaths(lower, upper filetree.Reader, roots []file.Path) []file.Path {
 		}
 	}
 	return removed
+}
+
+// wasNonDir reports whether the tree has something other than a dir at p.
+func wasNonDir(tr filetree.Reader, p file.Path) bool {
+	n := tr.TreeReader().Node(filenode.IDByPath(p))
+	return n != nil && n.(*filenode.FileNode).FileType != file.TypeDirectory
 }
 
 // fileSize is the size the tar header recorded for ref, so a hardlink is 0 bytes (stereoscope describes an

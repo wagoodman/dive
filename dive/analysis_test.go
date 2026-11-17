@@ -208,6 +208,93 @@ func TestAnalyze_RemovedDirs(t *testing.T) {
 	}
 }
 
+func TestAnalyze_FileReplacedByDir(t *testing.T) {
+	base := []imagefixture.Entry{{Name: "a", Content: strings.Repeat("x", 1000)}}
+	// the file the dir replaced is wasted at its full size, whatever the dir holds
+	replaced := []Inefficiency{{Path: "/a", Count: 2, SizeBytes: 1000}}
+	tests := []struct {
+		name           string
+		layers         [][]imagefixture.Entry
+		inefficiencies []Inefficiency
+	}{
+		{
+			name:           "empty dir",
+			layers:         [][]imagefixture.Entry{base, {{Name: "a/", Type: tar.TypeDir}}},
+			inefficiencies: replaced,
+		},
+		{
+			name:           "dir with children",
+			layers:         [][]imagefixture.Entry{base, {{Name: "a/", Type: tar.TypeDir}, {Name: "a/b", Content: "y"}}},
+			inefficiencies: replaced,
+		},
+		{
+			name: "opaque dir",
+			layers: [][]imagefixture.Entry{base, {
+				{Name: "a/", Type: tar.TypeDir},
+				{Name: "a/.wh..wh..opq"},
+				{Name: "a/b", Content: "y"},
+			}},
+			inefficiencies: replaced,
+		},
+		{
+			name:           "implicit parent dir",
+			layers:         [][]imagefixture.Entry{base, {{Name: "a/b", Content: "y"}}},
+			inefficiencies: replaced,
+		},
+		{
+			name: "nested file replaced by deeper tree",
+			layers: [][]imagefixture.Entry{
+				{{Name: "a/", Type: tar.TypeDir}, {Name: "a/b", Content: strings.Repeat("x", 1000)}},
+				{
+					{Name: "a/", Type: tar.TypeDir},
+					{Name: "a/b/", Type: tar.TypeDir},
+					{Name: "a/b/c/", Type: tar.TypeDir},
+					{Name: "a/b/c/d", Content: "y"},
+				},
+			},
+			inefficiencies: []Inefficiency{{Path: "/a/b", Count: 2, SizeBytes: 1000}},
+		},
+		{
+			name: "file then dir then dir again",
+			layers: [][]imagefixture.Entry{
+				base,
+				{{Name: "a/", Type: tar.TypeDir}, {Name: "a/b", Content: "y"}},
+				{{Name: "a/", Type: tar.TypeDir}, {Name: "a/c", Content: "z"}},
+			},
+			inefficiencies: replaced,
+		},
+		{
+			name: "file then dir then file",
+			layers: [][]imagefixture.Entry{
+				base,
+				{{Name: "a/", Type: tar.TypeDir}, {Name: "a/b", Content: "y"}},
+				{{Name: "a", Content: "z"}},
+			},
+			inefficiencies: []Inefficiency{
+				{Path: "/a", Count: 3, SizeBytes: 1000},
+				{Path: "/a/b", Count: 2, SizeBytes: 1},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			img := imagefixture.LoadSpec(t, imagefixture.Spec{
+				Format: imagefixture.OCISave,
+				Layers: tt.layers,
+			})
+			analysis, err := Analyze(context.Background(), "spec", img)
+			require.NoError(t, err)
+
+			assert.Equal(t, tt.inefficiencies, analysis.Inefficiencies)
+			var wasted uint64
+			for _, ineff := range tt.inefficiencies {
+				wasted += ineff.SizeBytes
+			}
+			assert.Equal(t, wasted, analysis.WastedBytes)
+		})
+	}
+}
+
 func TestAnalyze_SingleLayer(t *testing.T) {
 	// the only layer is the base, so there are no user bytes to be wasted
 	analysis, err := Analyze(context.Background(), "oci-archive-gzip", imagefixture.Load(t, "oci-archive-gzip"))
