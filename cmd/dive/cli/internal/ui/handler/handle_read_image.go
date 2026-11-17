@@ -24,6 +24,7 @@ var _ tea.Model = (*readImageModel)(nil)
 
 // readImageModel shows the "parse image" row with one nested row per layer being indexed (from ReadLayer events)
 type readImageModel struct {
+	id    int
 	model tree.Model
 	// the tree doesn't init the models it holds, so the read image row is started from here
 	rootInit tea.Cmd
@@ -32,8 +33,10 @@ type readImageModel struct {
 // newLayerRowMsg carries a layer row to the read image model. It is a message (not a direct mutation) so the tree
 // is only changed inside the bubbletea update loop.
 type newLayerRowMsg struct {
-	id  string
-	tsk taskprogress.Model
+	// readImageID is the read image model that owns the row, the frame sends the message to every model
+	readImageID int
+	id          string
+	tsk         taskprogress.Model
 }
 
 func (r readImageModel) Init() tea.Cmd {
@@ -42,6 +45,9 @@ func (r readImageModel) Init() tea.Cmd {
 
 func (r readImageModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if row, ok := msg.(newLayerRowMsg); ok {
+		if row.readImageID != r.id {
+			return r, nil
+		}
 		if err := r.model.Add(readImageRowID, row.id, row.tsk); err != nil {
 			log.WithFields("error", err).Debug("unable to add layer row")
 			return r, nil
@@ -86,7 +92,8 @@ func (m *Handler) handleReadImage(e partybus.Event) []tea.Model {
 		return nil
 	}
 
-	return []tea.Model{readImageModel{model: t, rootInit: tsk.Init()}}
+	m.readImages++
+	return []tea.Model{readImageModel{id: m.readImages, model: t, rootInit: tsk.Init()}}
 }
 
 func (m *Handler) handleReadLayer(e partybus.Event) ([]tea.Model, tea.Cmd) {
@@ -115,8 +122,9 @@ func (m *Handler) handleReadLayer(e partybus.Event) ([]tea.Model, tea.Cmd) {
 	tsk.HideOnSuccess = true
 
 	id := fmt.Sprintf("layer-%d", layer.Index)
+	readImageID := m.readImages
 	return nil, func() tea.Msg {
-		return newLayerRowMsg{id: id, tsk: tsk}
+		return newLayerRowMsg{readImageID: readImageID, id: id, tsk: tsk}
 	}
 }
 

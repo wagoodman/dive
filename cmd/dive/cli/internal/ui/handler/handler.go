@@ -39,6 +39,9 @@ type Handler struct {
 	// attempt holds the progress of the stereoscope rows started since the last image source failed (only touched
 	// from the bubbletea update loop)
 	attempt []*failableProgress
+
+	// readImages counts the read image rows started so far, the latest one owns new layer rows
+	readImages int
 }
 
 func DefaultHandlerConfig() HandlerConfig {

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/anchore/bubbly/bubbles/taskprogress"
 	stereoscopeEvent "github.com/anchore/stereoscope/pkg/event"
 	"github.com/anchore/stereoscope/pkg/image"
+	diveEvent "github.com/wagoodman/dive/internal/bus/event"
 )
 
 func TestHandler_handleReadImage(t *testing.T) {
@@ -86,4 +88,52 @@ func TestHandler_handleReadImage(t *testing.T) {
 			snaps.MatchSnapshot(t, got)
 		})
 	}
+}
+
+func TestHandler_handleReadLayer_onlyLatestReadImage(t *testing.T) {
+	h := New(DefaultHandlerConfig())
+	h.WindowSize = tea.WindowSizeMsg{Width: 120, Height: 80}
+
+	var models []tea.Model
+	// the frame sends every message to every model
+	broadcast := func(msg tea.Msg) {
+		for i := range models {
+			models[i], _ = models[i].Update(msg)
+		}
+	}
+	readImage := func(id string) {
+		newModels, _ := h.Handle(partybus.Event{
+			Type:   stereoscopeEvent.ReadImage,
+			Source: image.Metadata{ID: id},
+			Value:  progress.Progressable(progress.NewManual(4)),
+		})
+		require.Len(t, newModels, 1)
+		models = append(models, newModels...)
+	}
+	readLayer := func(idx uint) {
+		mon := &progress.Manual{}
+		mon.Set(10)
+		_, cmd := h.Handle(partybus.Event{
+			Type:   stereoscopeEvent.ReadLayer,
+			Source: image.LayerMetadata{Index: idx, Digest: "sha256:0123456789abcdef0123"},
+			Value:  progress.Monitorable(mon),
+		})
+		require.NotNil(t, cmd)
+		broadcast(cmd())
+	}
+
+	readImage("sha256:first-attempt")
+	readLayer(0)
+	h.Handle(partybus.Event{Type: diveEvent.ImageSourceFailed, Source: "docker", Error: errors.New("boom")})
+	readImage("sha256:second-attempt")
+	readLayer(0)
+	readLayer(1)
+	broadcast(taskprogress.TickMsg{Time: time.Now()})
+
+	first, second := models[0].View(), models[1].View()
+	t.Log(first)
+	t.Log(second)
+	require.NotContains(t, first, "layer 1")
+	require.Contains(t, second, "layer 0")
+	require.Contains(t, second, "layer 1")
 }
