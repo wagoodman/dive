@@ -120,8 +120,8 @@ func NewLowestEfficiencyRule(configValue string) (Rule, error) {
 func (r *LowestEfficiencyRule) Evaluate(analysis Stats) (RuleStatus, string) {
 	if r.threshold > analysis.Efficiency {
 		return RuleFailed, fmt.Sprintf(
-			"image efficiency is too low (efficiency=%2.2f < threshold=%v)",
-			analysis.Efficiency, r.threshold)
+			"image efficiency is too low (efficiency=%s < threshold=%v)",
+			formatAgainst(analysis.Efficiency, func(v float64) bool { return v < r.threshold }), r.threshold)
 	}
 	return RulePassed, ""
 }
@@ -185,10 +185,22 @@ func NewHighestUserWastedPercentRule(configValue string) (Rule, error) {
 func (r *HighestUserWastedPercentRule) Evaluate(analysis Stats) (RuleStatus, string) {
 	if analysis.WastedUserPercent > r.threshold {
 		return RuleFailed, fmt.Sprintf(
-			"too many bytes wasted, relative to the user bytes added (%%-user-wasted-bytes=%2.2f > threshold=%v)",
-			analysis.WastedUserPercent, r.threshold)
+			"too many bytes wasted, relative to the user bytes added (%%-user-wasted-bytes=%s > threshold=%v)",
+			formatAgainst(analysis.WastedUserPercent, func(v float64) bool { return v > r.threshold }), r.threshold)
 	}
 	return RulePassed, ""
+}
+
+// formatAgainst prints v with two decimals, or with as many more as it takes for the printed value to still fail the
+// rule. Otherwise 0.8996 against a 0.9 threshold reads as "efficiency=0.90 < threshold=0.9"
+func formatAgainst(v float64, fails func(float64) bool) string {
+	for prec := 2; prec <= 16; prec++ {
+		s := strconv.FormatFloat(v, 'f', prec, 64)
+		if p, err := strconv.ParseFloat(s, 64); err == nil && fails(p) {
+			return s
+		}
+	}
+	return strconv.FormatFloat(v, 'g', -1, 64)
 }
 
 func isRuleDisabled(value string) bool {
