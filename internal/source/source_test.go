@@ -291,8 +291,14 @@ func TestCleanup(t *testing.T) {
 }
 
 func TestCleanup_waitsForLoad(t *testing.T) {
-	// stands in for a Load still running
-	loading.Add(1)
+	// stands in for a Load still running that ignores its cancel
+	running := func() chan struct{} {
+		loadDone := make(chan struct{})
+		loading.Store(loadDone, context.CancelFunc(func() {}))
+		t.Cleanup(func() { loading.Delete(loadDone) })
+		return loadDone
+	}
+	loadDone := running()
 	done := make(chan struct{})
 	go func() {
 		assert.NoError(t, Cleanup(10*time.Second))
@@ -303,19 +309,58 @@ func TestCleanup_waitsForLoad(t *testing.T) {
 		t.Fatal("Cleanup returned while a load was still running")
 	case <-time.After(100 * time.Millisecond):
 	}
-	loading.Done()
+	close(loadDone)
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("Cleanup did not return after the load finished")
 	}
+	loading.Delete(loadDone)
 
 	// a load that never returns only holds Cleanup up for the wait
-	loading.Add(1)
-	defer loading.Done()
+	running()
 	start := time.Now()
 	require.NoError(t, Cleanup(50*time.Millisecond))
 	assert.Less(t, time.Since(start), 5*time.Second)
+}
+
+func TestCleanup_cancelsLoad(t *testing.T) {
+	// a registry that never answers, so the pull blocks with its temp dir already made
+	unblock := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-unblock }))
+	t.Cleanup(func() {
+		close(unblock)
+		srv.Close()
+	})
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp) // unix
+	t.Setenv("TMP", tmp)    // windows
+	t.Setenv("DOCKER_CONFIG", t.TempDir())
+
+	// the caller's context is never cancelled, like a UI that failed to start
+	errs := make(chan error, 1)
+	go func() {
+		_, err := Load(context.Background(), "registry://"+srv.Listener.Addr().String()+"/stuck:latest", Config{})
+		errs <- err
+	}()
+	require.Eventually(t, func() bool {
+		dirs, _ := filepath.Glob(filepath.Join(tmp, "dive-*", "*"))
+		return len(dirs) > 0
+	}, 10*time.Second, 20*time.Millisecond, "the load never made a temp dir")
+
+	start := time.Now()
+	require.NoError(t, Cleanup(10*time.Second))
+	assert.Less(t, time.Since(start), 5*time.Second, "Cleanup waited for a load instead of cancelling it")
+	select {
+	case err := <-errs:
+		assert.Error(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the load kept running after Cleanup")
+	}
+
+	entries, err := os.ReadDir(tmp)
+	require.NoError(t, err)
+	assert.Empty(t, entries)
 }
 
 func TestDockerHost(t *testing.T) {

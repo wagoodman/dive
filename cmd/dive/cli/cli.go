@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/anchore/clio"
 	"github.com/anchore/go-logger"
@@ -16,6 +17,7 @@ import (
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui"
 	"github.com/wagoodman/dive/internal/bus"
 	"github.com/wagoodman/dive/internal/log"
+	"github.com/wagoodman/dive/internal/source"
 )
 
 func Application(id clio.Identification) clio.Application {
@@ -35,6 +37,14 @@ func create(id clio.Identification) (clio.Application, *cobra.Command) {
 		WithConfigInRootHelp().   // --help on the root command renders the full application config in the help text
 		WithUI(ui.None()).
 		WithLoggerConstructor(newLogger).
+		// clio calls os.Exit on a command error, so main never gets to its own cleanup. The command may still be
+		// loading then: an interrupt or a UI that failed to start ends the run without waiting for it.
+		WithMapExitCode(func(error) int {
+			if err := source.Cleanup(5 * time.Second); err != nil {
+				fmt.Fprintf(os.Stderr, "unable to clean up temp dirs: %v\n", err)
+			}
+			return 1
+		}).
 		WithInitializers(
 			func(state *clio.State) error {
 				bus.Set(state.Bus)
