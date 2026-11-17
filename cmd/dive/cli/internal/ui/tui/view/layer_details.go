@@ -13,6 +13,10 @@ import (
 	"github.com/dustin/go-humanize"
 )
 
+// crlf turns CRLF and a bare CR into plain newlines, a CR would send the terminal cursor back to column 0 and the
+// rest of the line would overwrite the text before it
+var crlf = strings.NewReplacer("\r\n", "\n", "\r", "\n")
+
 type LayerDetails struct {
 	gui          *gocui.Gui
 	header       *gocui.View
@@ -97,7 +101,7 @@ func (v *LayerDetails) Render() error {
 		format.Header("Size:   ") + humanize.Bytes(v.CurrentLayer.Size),
 		format.Header("Digest: ") + v.CurrentLayer.Digest,
 		format.Header("Command:"),
-		v.CurrentLayer.Command,
+		crlf.Replace(v.CurrentLayer.Command),
 	}...)
 
 	v.body.Clear()
