@@ -23,7 +23,8 @@ type Analysis struct {
 	// Image is the image argument exactly as the user gave it (scheme included), see source.Parse
 	Image string `yaml:"image" mapstructure:"-"`
 	// Source is the image source for references without a scheme. The config key predates the sources that aren't
-	// container engines (archives, registries) and stays for compatibility
+	// container engines (archives, registries) and stays for compatibility. It stays empty until PostLoad, so a
+	// value set by flag, env or config file (even "docker") can be told apart from the default
 	Source string `yaml:"container-engine" mapstructure:"container-engine"`
 	// LegacySource is the "source" key configs used before "container-engine"
 	LegacySource string `yaml:"-" mapstructure:"source"`
@@ -35,21 +36,20 @@ type Analysis struct {
 
 func DefaultAnalysis() Analysis {
 	return Analysis{
-		Source:           defaultSource,
 		IgnoreErrors:     false,
 		AvailableSources: source.Sources,
 	}
 }
 
 func (c *Analysis) DescribeFields(descriptions clio.FieldDescriptionSet) {
-	descriptions.Add(&c.Source, fmt.Sprintf("where to load the image from when the image reference has no scheme (supported options: %s)", strings.Join(c.AvailableSources, ", ")))
+	descriptions.Add(&c.Source, fmt.Sprintf("where to load the image from when the image reference has no scheme, docker when empty (supported options: %s)", strings.Join(c.AvailableSources, ", ")))
 	descriptions.Add(&c.Platform, "platform to select from a multi-platform image, e.g. 'linux/arm64' (default: the image source's default)")
 	descriptions.Add(&c.IgnoreErrors, "deprecated, has no effect: image path errors no longer stop the analysis or the TUI")
 }
 
 func (c *Analysis) AddFlags(flags clio.FlagSet) {
 	flags.StringVarP(&c.Source, "source", "",
-		fmt.Sprintf("where to load the image from when the reference has no scheme (an engine, archive, dir or registry). Allowed values: %s", strings.Join(c.AvailableSources, ", ")))
+		fmt.Sprintf("where to load the image from when the reference has no scheme (an engine, archive, dir or registry, default: docker). Allowed values: %s", strings.Join(c.AvailableSources, ", ")))
 
 	flags.StringVarP(&c.Platform, "platform", "", "platform to select from a multi-platform image (e.g. 'linux/arm64')")
 
@@ -58,10 +58,13 @@ func (c *Analysis) AddFlags(flags clio.FlagSet) {
 }
 
 func (c *Analysis) PostLoad() error {
-	// container-engine wins when both are set
-	if c.LegacySource != "" && c.Source == defaultSource {
-		log.Warn("the 'source' config key is deprecated, please rename it to 'container-engine'")
-		c.Source = c.LegacySource
+	// the legacy key only fills in when no flag, env var or container-engine key set a source
+	if c.Source == "" {
+		c.Source = defaultSource
+		if c.LegacySource != "" {
+			log.Warn("the 'source' config key is deprecated, please rename it to 'container-engine'")
+			c.Source = c.LegacySource
+		}
 	}
 	if _, ok := source.Normalize(c.Source); !ok {
 		return fmt.Errorf("invalid image source %q (valid options: %s)", c.Source, strings.Join(c.AvailableSources, ", "))
