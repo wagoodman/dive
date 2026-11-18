@@ -38,3 +38,15 @@ func TestImageDetails_RenderWritesBodyOnce(t *testing.T) {
 	require.Equal(t, oy, oy2)
 	require.Equal(t, cy, cy2)
 }
+
+func TestImageDetails_RenderEscapesPaths(t *testing.T) {
+	g := newTestGui(t)
+	header, _ := g.SetView("imageDetailsHeader", 0, 0, 60, 3, 0)
+	body, _ := g.SetView("imageDetails", 0, 2, 60, 12, 0)
+
+	inefficiencies := []dive.Inefficiency{{Path: "/a\x1b]0;pwned\x07\b", Count: 2, SizeBytes: 1000}}
+	v := &ImageDetails{gui: g, body: body, header: header, imageName: "img", inefficiencies: inefficiencies}
+
+	require.NoError(t, v.Render())
+	require.Contains(t, body.BufferLines(), `    2        1.0 kB  /a\x1b]0;pwned\a\b`)
+}
