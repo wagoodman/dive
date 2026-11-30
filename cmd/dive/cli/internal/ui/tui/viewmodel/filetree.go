@@ -2,6 +2,7 @@ package viewmodel
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -13,6 +14,9 @@ import (
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/format"
 	"github.com/wagoodman/dive/internal/log"
 )
+
+// errStopVisit ends a tree walk early once the visitor found what it was looking for.
+var errStopVisit = errors.New("stop visit")
 
 // FileTreeViewModel holds the UI objects and data models for populating the right pane. Specifically, the pane that
 // shows selected layer or aggregate file ASCII tree.
@@ -54,6 +58,9 @@ func NewFileTreeViewModel(cfg tui.Config, initialLayer int) (treeViewModel *File
 	treeViewModel.unconstrainedShowAttributes = treeViewModel.ShowAttributes
 	treeViewModel.CollapseAll = cfg.Preferences.CollapseFiletreeDirectory
 	treeViewModel.ModelTree = initialTree
+	if treeViewModel.CollapseAll {
+		setCollapsed(initialTree, true)
+	}
 	treeViewModel.layerCount = len(cfg.Analysis.Image.Layers)
 	treeViewModel.comparer = comparer
 	treeViewModel.HiddenDiffTypes = make([]bool, 4)
@@ -116,6 +123,12 @@ func (vm *FileTreeViewModel) SetTreeByLayer(bottomTreeStart, bottomTreeStop, top
 	newTree, err := vm.comparer.GetTree(filetree.NewTreeIndexKey(bottomTreeStart, bottomTreeStop, topTreeStart, topTreeStop))
 	if err != nil {
 		return fmt.Errorf("unable to fetch layer tree from cache: %w", err)
+	}
+
+	// dirs this tree adds follow collapse all, the ones already shown keep their state (copied below). Cached trees
+	// are reset both ways, they may still hold the state of an earlier collapse all
+	if newTree != vm.ModelTree {
+		setCollapsed(newTree, vm.CollapseAll)
 	}
 
 	// preserve vm state on copy
@@ -260,12 +273,9 @@ func (vm *FileTreeViewModel) PageDown() error {
 
 	vm.bufferIndexLowerBound = nextBufferIndexLowerBound
 
-	if vm.TreeIndex < nextBufferIndexLowerBound {
-		vm.bufferIndex = 0
-		vm.TreeIndex = nextBufferIndexLowerBound
-	} else {
-		vm.bufferIndex -= newLines
-	}
+	// a full page holds height()+1 rows but the window only moved by height(), so derive the row instead of shifting it
+	vm.TreeIndex = max(vm.TreeIndex, nextBufferIndexLowerBound)
+	vm.bufferIndex = vm.TreeIndex - nextBufferIndexLowerBound
 
 	return nil
 }
@@ -287,11 +297,9 @@ func (vm *FileTreeViewModel) PageUp() error {
 	vm.bufferIndexLowerBound = nextBufferIndexLowerBound
 
 	if vm.TreeIndex > (nextBufferIndexUpperBound - 1) {
-		vm.bufferIndex = 0
 		vm.TreeIndex = nextBufferIndexLowerBound
-	} else {
-		vm.bufferIndex += newLines
 	}
+	vm.bufferIndex = vm.TreeIndex - nextBufferIndexLowerBound
 	return nil
 }
 
@@ -302,13 +310,14 @@ func (vm *FileTreeViewModel) getAbsPositionNode() (node *filetree.FileNode) {
 	visitor := func(curNode *filetree.FileNode) error {
 		if dfsCounter == vm.TreeIndex {
 			node = curNode
+			return errStopVisit
 		}
 		dfsCounter++
 		return nil
 	}
 
 	err := vm.ModelTree.VisitDepthParentFirst(visitor, visibleRowEvaluator())
-	if err != nil {
+	if err != nil && !errors.Is(err, errStopVisit) {
 		log.WithFields("error", err).Debug("unable to propagate tree on getAbsPositionNode")
 	}
 
@@ -338,9 +347,14 @@ func (vm *FileTreeViewModel) ToggleCollapse() error {
 // ToggleCollapseAll will collapse/expand the all directories.
 func (vm *FileTreeViewModel) ToggleCollapseAll() error {
 	vm.CollapseAll = !vm.CollapseAll
+	setCollapsed(vm.ModelTree, vm.CollapseAll)
+	return nil
+}
 
+// setCollapsed collapses or expands every directory in the tree.
+func setCollapsed(tree *filetree.FileTree, collapsed bool) {
 	visitor := func(curNode *filetree.FileNode) error {
-		curNode.Data.ViewInfo.Collapsed = vm.CollapseAll
+		curNode.Data.ViewInfo.Collapsed = collapsed
 		return nil
 	}
 
@@ -348,12 +362,10 @@ func (vm *FileTreeViewModel) ToggleCollapseAll() error {
 		return curNode.Data.FileInfo.IsDir
 	}
 
-	err := vm.ModelTree.VisitDepthChildFirst(visitor, evaluator)
+	err := tree.VisitDepthChildFirst(visitor, evaluator)
 	if err != nil {
-		log.WithFields("error", err).Debug("unable to propagate tree on ToggleCollapseAll")
+		log.WithFields("error", err).Debug("unable to propagate tree on setCollapsed")
 	}
-
-	return nil
 }
 
 // ToggleSortOrder will toggle the sort order in which files are displayed
@@ -399,8 +411,13 @@ func (vm *FileTreeViewModel) Update(filterRegex *regexp.Regexp, width, height in
 	vm.refWidth = width
 	vm.refHeight = height
 
+	// the cursor follows the selected node when rows above it appear or disappear (filter or diff type changes)
+	selected := vm.getAbsPositionNode()
+
 	// keep the vm selection in parity with the current DiffType selection
 	err := vm.ModelTree.VisitDepthChildFirst(func(node *filetree.FileNode) error {
+		// dir sizes only count visible rows, so they change with the hidden flags
+		node.Size = -1
 		node.Data.ViewInfo.Hidden = vm.HiddenDiffTypes[node.Data.DiffType]
 		visibleChild := false
 		for _, child := range node.Children {
@@ -437,8 +454,52 @@ func (vm *FileTreeViewModel) Update(filterRegex *regexp.Regexp, width, height in
 		return fmt.Errorf("unable to propagate vm view tree: %w", err)
 	}
 
+	if row := vm.rowOf(selected); row >= 0 {
+		vm.TreeIndex = row
+	}
 	vm.clampCursor()
 	return nil
+}
+
+// rowOf returns the row of the given node, or of its nearest visible ancestor when it is hidden, or -1 when neither
+// is visible.
+func (vm *FileTreeViewModel) rowOf(node *filetree.FileNode) int {
+	var chain []*filetree.FileNode
+	for n := node; n != nil; n = n.Parent {
+		chain = append(chain, n)
+	}
+	if len(chain) == 0 || chain[len(chain)-1] != vm.ModelTree.Root {
+		return -1
+	}
+
+	// a row is visible when it and all of its ancestors pass the evaluator, so walk down from the root to find the
+	// deepest one that does (the root itself never takes a row)
+	visible := visibleRowEvaluator()
+	var target *filetree.FileNode
+	for i := len(chain) - 1; i >= 0 && visible(chain[i]); i-- {
+		if chain[i] != vm.ModelTree.Root {
+			target = chain[i]
+		}
+	}
+	if target == nil {
+		return -1
+	}
+
+	row := 0
+	err := vm.ModelTree.VisitDepthParentFirst(func(curNode *filetree.FileNode) error {
+		if curNode == target {
+			return errStopVisit
+		}
+		row++
+		return nil
+	}, visible)
+	if !errors.Is(err, errStopVisit) {
+		if err != nil {
+			log.WithFields("error", err).Debug("unable to propagate tree on rowOf")
+		}
+		return -1
+	}
+	return row
 }
 
 // clampCursor keeps the cursor on a visible row and inside the pane after the number of visible rows or the pane

@@ -44,6 +44,18 @@ func TestAnalysis_PostLoad_legacySource(t *testing.T) {
 	require.NoError(t, a.PostLoad())
 	assert.Equal(t, "docker-archive", a.Source)
 
+	// regression: an explicit docker (flag, env or container-engine key) is not mistaken for the default
+	a = DefaultAnalysis()
+	a.Source = "docker"
+	a.LegacySource = "podman"
+	require.NoError(t, a.PostLoad())
+	assert.Equal(t, "docker", a.Source)
+
+	// nothing set at all falls back to docker
+	a = DefaultAnalysis()
+	require.NoError(t, a.PostLoad())
+	assert.Equal(t, "docker", a.Source)
+
 	// the legacy value is validated like any other
 	a = DefaultAnalysis()
 	a.LegacySource = "nope"

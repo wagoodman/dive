@@ -376,7 +376,7 @@ func TestCompareWithNoChanges(t *testing.T) {
 			t.Errorf("could not setup test: %v", err)
 		}
 	}
-	failedPaths, err := lowerTree.CompareAndMark(upperTree, nil)
+	failedPaths, err := lowerTree.CompareAndMark(upperTree, nil, nil)
 	if err != nil {
 		t.Errorf("could not setup test: %v", err)
 	}
@@ -427,7 +427,7 @@ func TestCompareWithAdds(t *testing.T) {
 	}
 
 	failedAssertions := []error{}
-	failedPaths, err := lowerTree.CompareAndMark(upperTree, nil)
+	failedPaths, err := lowerTree.CompareAndMark(upperTree, nil, nil)
 	if err != nil {
 		t.Errorf("Expected tree compare to have no errors, got: %v", err)
 	}
@@ -544,7 +544,7 @@ func TestCompareWithChanges(t *testing.T) {
 
 	changedPaths = append(changedPaths, chownPath)
 
-	failedPaths, err := lowerTree.CompareAndMark(upperTree, nil)
+	failedPaths, err := lowerTree.CompareAndMark(upperTree, nil, nil)
 	if err != nil {
 		t.Errorf("unable to compare and mark: %+v", err)
 	}
@@ -611,7 +611,7 @@ func TestCompareWithRemoves(t *testing.T) {
 		}
 	}
 
-	failedPaths, err := lowerTree.CompareAndMark(upperTree, nil)
+	failedPaths, err := lowerTree.CompareAndMark(upperTree, nil, nil)
 	if err != nil {
 		t.Errorf("could not setup test: %v", err)
 	}

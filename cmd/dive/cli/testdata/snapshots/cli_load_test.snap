@@ -14,7 +14,7 @@ Inefficient Files: (None)
 Evaluation:
   PASS  highestUserWastedPercent (0.90)
   PASS  highestWastedBytes (20MB)
-  PASS  lowestEfficiency (0.9)
+  PASS  lowestEfficiency (0.10)
 
 PASS [pass:3]
 
@@ -35,7 +35,7 @@ Inefficient Files: (None)
 Evaluation:
   PASS  highestUserWastedPercent (0.90)
   PASS  highestWastedBytes (20MB)
-  PASS  lowestEfficiency (0.9)
+  PASS  lowestEfficiency (0.10)
 
 PASS [pass:3]
 
@@ -56,7 +56,7 @@ Inefficient Files: (None)
 Evaluation:
   PASS  highestUserWastedPercent (0.90)
   PASS  highestWastedBytes (20MB)
-  PASS  lowestEfficiency (0.9)
+  PASS  lowestEfficiency (0.10)
 
 PASS [pass:3]
 
@@ -77,7 +77,7 @@ Inefficient Files: (None)
 Evaluation:
   PASS  highestUserWastedPercent (0.90)
   PASS  highestWastedBytes (20MB)
-  PASS  lowestEfficiency (0.9)
+  PASS  lowestEfficiency (0.10)
 
 PASS [pass:3]
 
@@ -103,7 +103,7 @@ Inefficient Files:
 Evaluation:
   PASS  highestUserWastedPercent (0.90)
   PASS  highestWastedBytes (20MB)
-  PASS  lowestEfficiency (0.9)
+  PASS  lowestEfficiency (0.10)
 
 PASS [pass:3]
 
@@ -129,7 +129,7 @@ Inefficient Files:
 Evaluation:
   PASS  highestUserWastedPercent (0.90)
   PASS  highestWastedBytes (20MB)
-  PASS  lowestEfficiency (0.9)
+  PASS  lowestEfficiency (0.10)
 
 PASS [pass:3]
 

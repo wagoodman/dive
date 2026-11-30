@@ -3,6 +3,7 @@ package view
 import (
 	"fmt"
 	"github.com/anchore/go-logger"
+	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/filetree"
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/format"
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/key"
 	"github.com/wagoodman/dive/internal/log"
@@ -110,7 +111,7 @@ func (v *ImageDetails) Render() error {
 	for _, data := range v.inefficiencies {
 		wastedSpace += data.SizeBytes
 
-		_, _ = fmt.Fprintf(&inefficiencyReport, analysisTemplate, strconv.Itoa(data.Count), humanize.Bytes(data.SizeBytes), data.Path)
+		_, _ = fmt.Fprintf(&inefficiencyReport, analysisTemplate, strconv.Itoa(data.Count), humanize.Bytes(data.SizeBytes), filetree.EscapeControl(data.Path))
 	}
 
 	imageNameStr := fmt.Sprintf("%s %s", format.Header("Image name:"), v.imageName)

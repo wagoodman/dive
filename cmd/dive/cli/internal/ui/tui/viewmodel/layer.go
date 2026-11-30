@@ -6,6 +6,8 @@ import (
 
 	"github.com/dustin/go-humanize"
 
+	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/filetree"
+
 	"github.com/wagoodman/dive/dive"
 )
 
@@ -45,8 +47,9 @@ func (l *Layer) ShortId() string {
 var lineBreaks = strings.NewReplacer("\r\n", "↵", "\r", "↵", "\n", "↵")
 
 func (l *Layer) commandPreview() string {
-	// layers using heredocs can be multiple lines, rendering relies on String() being a single line
-	return lineBreaks.Replace(l.Command)
+	// layers using heredocs can be multiple lines, rendering relies on String() being a single line. The command is
+	// image controlled, so the other control characters are escaped too (it can't drive the terminal)
+	return filetree.EscapeControl(lineBreaks.Replace(l.Command))
 }
 
 func (l *Layer) String() string {

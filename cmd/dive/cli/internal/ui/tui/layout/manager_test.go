@@ -159,6 +159,7 @@ func Test_planAndLayoutHeaders(t *testing.T) {
 func Test_planAndLayoutColumns(t *testing.T) {
 
 	table := map[string]struct {
+		maxX     int // defaults to 120
 		columns  []*testElement
 		expected layoutReturn
 	}{
@@ -229,6 +230,33 @@ func Test_planAndLayoutColumns(t *testing.T) {
 				err: nil,
 			},
 		},
+		"every column requests a width (80 cols)": {
+			maxX: 80,
+			columns: []*testElement{
+				newTestElement(t, 8, Area{
+					minX: -1,
+					minY: -1,
+					maxX: 7,
+					maxY: 80,
+				}, LocationColumn),
+				// the last column's request is dropped, it takes the rest of the screen
+				newTestElement(t, 36, Area{
+					minX: 7,
+					minY: -1,
+					maxX: 80,
+					maxY: 80,
+				}, LocationColumn),
+			},
+			expected: layoutReturn{
+				area: Area{
+					minX: 80,
+					minY: -1,
+					maxX: 80,
+					maxY: 80,
+				},
+				err: nil,
+			},
+		},
 	}
 
 	for name, test := range table {
@@ -238,10 +266,14 @@ func Test_planAndLayoutColumns(t *testing.T) {
 			lm.Add(element, element.location)
 		}
 
+		maxX := test.maxX
+		if maxX == 0 {
+			maxX = 120
+		}
 		area, err := lm.planAndLayoutColumns(nil, Area{
 			minX: -1,
 			minY: -1,
-			maxX: 120,
+			maxX: maxX,
 			maxY: 80,
 		})
 

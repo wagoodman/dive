@@ -14,7 +14,7 @@ dev:
   # capture resource profiling data (available: [cpu, mem]) (env: DIVE_DEV_PROFILE)
   profile: 'none'
 
-# where to load the image from when the image reference has no scheme (supported options: docker, podman, docker-archive, oci-archive, oci-dir, registry, containerd, containers-storage, auto) (env: DIVE_CONTAINER_ENGINE)
+# where to load the image from when the image reference has no scheme, docker when empty (supported options: docker, podman, docker-archive, oci-archive, oci-dir, registry, containerd, containers-storage, auto) (env: DIVE_CONTAINER_ENGINE)
 container-engine: 'docker'
 
 # platform to select from a multi-platform image, e.g. 'linux/arm64' (default: the image source's default) (env: DIVE_PLATFORM)
@@ -31,7 +31,7 @@ ci-config: '.dive-ci'
 
 rules:
   # lowest allowable image efficiency (as a ratio between 0-1), otherwise CI validation will fail. (env: DIVE_RULES_LOWEST_EFFICIENCY)
-  lowest-efficiency: '0.9'
+  lowest-efficiency: '0.10'
 
   # highest allowable bytes wasted, otherwise CI validation will fail. (env: DIVE_RULES_HIGHEST_WASTED_BYTES)
   highest-wasted-bytes: '20MB'

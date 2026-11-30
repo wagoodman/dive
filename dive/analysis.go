@@ -1,8 +1,10 @@
 package dive
 
 import (
+	"archive/tar"
 	"context"
 	"fmt"
+	"path"
 	"sort"
 	"strings"
 
@@ -130,7 +132,8 @@ type pathEfficiency struct {
 	count int
 	// cumulative is the size of every copy layers added
 	cumulative int64
-	// final is the size of the copy the final image holds, 0 once removed
+	// final is the size of the copy the final image holds, 0 once removed, plus an earlier copy still reachable
+	// through a hardlink
 	final int64
 }
 
@@ -143,7 +146,11 @@ type pathEfficiency struct {
 //
 // It walks the leaf paths of every layer's own tree. A path a layer removes is an occurrence that sets its final
 // size to 0. Removal is anything that makes a path seen in a lower layer disappear from this layer's squashed tree:
-// a whiteout of the file or of a parent dir, an opaque dir, or a file or link put in place of a parent dir.
+// a whiteout of the file or of a parent dir, an opaque dir, or a file or link put in place of a parent dir. A dir put
+// in place of the file removes it too, though the path stays.
+//
+// tar charges a hardlink group's bytes to the name it wrote first, the other names are 0 bytes. Those bytes stay
+// reachable while any name of the group still holds them in the final image, so they are only wasted once all are gone.
 func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Inefficiency, error) {
 	byPath := make(map[file.Path]*pathEfficiency)
 	var order []file.Path
@@ -160,9 +167,24 @@ func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Ineffici
 		data.final = size
 	}
 
+	// each in-layer hardlink paired with the name tar wrote first in its group
+	type hardlink struct{ first, link *filenode.FileNode }
+	var hardlinks []hardlink
+
+	remove := func(p file.Path) {
+		if data, ok := byPath[p]; ok {
+			data.count++
+			data.final = 0
+		}
+	}
+
 	for i, l := range img.Layers {
 		if err := ctx.Err(); err != nil {
 			return 0, nil, err
+		}
+		var lower filetree.Reader
+		if i > 0 {
+			lower = img.Layers[i-1].SquashedTree
 		}
 		// paths of this layer that may hide lower paths: whiteout targets, opaque dirs and non-dirs
 		var roots []file.Path
@@ -178,25 +200,64 @@ func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Ineffici
 				return nil
 			}
 			if !leaf {
+				// a dir with children put in place of a lower file still removes that file, though the path stays
+				if lower != nil && wasNonDir(lower, p) {
+					remove(p)
+				}
 				return nil
 			}
 			if n.FileType != file.TypeDirectory {
 				roots = append(roots, p)
 			}
 			record(p, fileSize(img, n.Reference))
+			// follow links to links back to the first name, bounded in case a hand-built tar links in a cycle
+			var first *filenode.FileNode
+			for ref, hops := n.Reference, 0; hops < 16; hops++ {
+				hdr, ok := layertree.Header(img, ref)
+				if !ok || hdr.Typeflag != tar.TypeLink {
+					break
+				}
+				f := l.Tree.TreeReader().Node(filenode.IDByPath(file.Path(path.Clean("/" + hdr.Linkname))))
+				if f == nil {
+					first = nil
+					break
+				}
+				first = f.(*filenode.FileNode)
+				ref = first.Reference
+			}
+			if first != nil {
+				hardlinks = append(hardlinks, hardlink{first: first, link: n})
+			}
 			return nil
 		})
 		if err != nil {
 			return 0, nil, fmt.Errorf("unable to walk layer %d: %w", i, err)
 		}
-		if i == 0 {
+		if lower == nil {
 			continue
 		}
-		for _, p := range removedPaths(img.Layers[i-1].SquashedTree, l.SquashedTree, roots) {
-			if data, ok := byPath[p]; ok {
-				data.count++
-				data.final = 0
+		for _, p := range removedPaths(lower, l.SquashedTree, roots) {
+			remove(p)
+		}
+	}
+
+	if len(hardlinks) > 0 {
+		squashed := img.Layers[len(img.Layers)-1].SquashedTree.TreeReader()
+		// holds reports whether the final image still has n's copy at n's path
+		holds := func(n *filenode.FileNode) bool {
+			f := squashed.Node(n.ID())
+			return f != nil && n.Reference != nil && f.(*filenode.FileNode).Reference != nil &&
+				f.(*filenode.FileNode).Reference.ID() == n.Reference.ID()
+		}
+		kept := make(map[file.ID]bool)
+		for _, h := range hardlinks {
+			data, ok := byPath[h.first.RealPath]
+			if !ok || h.first.Reference == nil || kept[h.first.Reference.ID()] || holds(h.first) || !holds(h.link) {
+				continue
 			}
+			// the first name lost its copy but another name keeps the bytes reachable
+			kept[h.first.Reference.ID()] = true
+			data.final += fileSize(img, h.first.Reference)
 		}
 	}
 
@@ -252,6 +313,12 @@ func removedPaths(lower, upper filetree.Reader, roots []file.Path) []file.Path {
 		}
 	}
 	return removed
+}
+
+// wasNonDir reports whether the tree has something other than a dir at p.
+func wasNonDir(tr filetree.Reader, p file.Path) bool {
+	n := tr.TreeReader().Node(filenode.IDByPath(p))
+	return n != nil && n.(*filenode.FileNode).FileType != file.TypeDirectory
 }
 
 // fileSize is the size the tar header recorded for ref, so a hardlink is 0 bytes (stereoscope describes an

@@ -72,6 +72,60 @@ var linkRetarget = imagefixture.Spec{Layers: [][]imagefixture.Entry{
 	},
 }}
 
+// removedReAdd adds new and changes mod in layer 1, whites both out (and same) in layer 2, then re-adds them as
+// layer 1 had them (and same as layer 0 had it) in layer 3
+var removedReAdd = imagefixture.Spec{Layers: [][]imagefixture.Entry{
+	{
+		{Name: "etc/", Type: tar.TypeDir},
+		{Name: "etc/mod", Content: "orig"},
+		{Name: "etc/same", Content: "same"},
+	},
+	{
+		{Name: "etc/", Type: tar.TypeDir},
+		{Name: "etc/new", Content: "x"},
+		{Name: "etc/mod", Content: "changed"},
+	},
+	{
+		{Name: "etc/", Type: tar.TypeDir},
+		{Name: "etc/.wh.new"},
+		{Name: "etc/.wh.mod"},
+		{Name: "etc/.wh.same"},
+	},
+	{
+		{Name: "etc/", Type: tar.TypeDir},
+		{Name: "etc/new", Content: "x"},
+		{Name: "etc/mod", Content: "changed"},
+		{Name: "etc/same", Content: "same"},
+	},
+}}
+
+// dirReCreate changes two files of etc in layer 1, whites out the whole dir in layer 2, then re-creates part of it in
+// layer 3: keep as layer 0 had it, mod as layer 1 had it, and a new file
+var dirReCreate = imagefixture.Spec{Layers: [][]imagefixture.Entry{
+	{
+		{Name: "etc/", Type: tar.TypeDir},
+		{Name: "etc/keep", Content: "keep"},
+		{Name: "etc/mod", Content: "orig"},
+		{Name: "etc/gone", Content: "gone"},
+		{Name: "etc/sub/", Type: tar.TypeDir},
+		{Name: "etc/sub/deep", Content: "deep"},
+	},
+	{
+		{Name: "etc/", Type: tar.TypeDir},
+		{Name: "etc/keep", Content: "keep2"},
+		{Name: "etc/mod", Content: "changed"},
+	},
+	{
+		{Name: ".wh.etc"},
+	},
+	{
+		{Name: "etc/", Type: tar.TypeDir},
+		{Name: "etc/keep", Content: "keep"},
+		{Name: "etc/mod", Content: "changed"},
+		{Name: "etc/new", Content: "new"},
+	},
+}}
+
 // implicitReAdd is implicit-parent-dirs plus a layer re-adding the deep file unchanged
 var implicitReAdd = func() imagefixture.Spec {
 	spec := imagefixture.Fixtures()["implicit-parent-dirs"]
@@ -182,6 +236,43 @@ func TestComparer_Marks(t *testing.T) {
 				"/bin/sym":  Modified,
 				"/bin/hard": Modified,
 				"/bin/same": Unmodified,
+			},
+		},
+		{
+			fixture: "removed-re-add",
+			spec:    &removedReAdd,
+			// compare all: re-created nodes are judged against layer 0, not the copy layer 1 left behind
+			key: NewTreeIndexKey(0, 0, 1, 3),
+			want: map[string]DiffType{
+				"/etc/new":  Added,
+				"/etc/mod":  Modified,
+				"/etc/same": Unmodified,
+				"/etc":      Modified,
+			},
+		},
+		{
+			fixture: "removed-re-add",
+			spec:    &removedReAdd,
+			key:     NewTreeIndexKey(0, 2, 3, 3),
+			want: map[string]DiffType{
+				"/etc/new":  Added,
+				"/etc/mod":  Added,
+				"/etc/same": Added,
+			},
+		},
+		{
+			fixture: "dir-re-create",
+			spec:    &dirReCreate,
+			// compare all: what the dir got back is judged against layer 0, what it didn't get back stays removed
+			key: NewTreeIndexKey(0, 0, 1, 3),
+			want: map[string]DiffType{
+				"/etc":          Modified,
+				"/etc/keep":     Unmodified,
+				"/etc/mod":      Modified,
+				"/etc/new":      Added,
+				"/etc/gone":     Removed,
+				"/etc/sub":      Removed,
+				"/etc/sub/deep": Removed,
 			},
 		},
 		{

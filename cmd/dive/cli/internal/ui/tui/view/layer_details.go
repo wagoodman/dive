@@ -3,6 +3,7 @@ package view
 import (
 	"fmt"
 	"github.com/anchore/go-logger"
+	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/filetree"
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/format"
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/key"
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/viewmodel"
@@ -12,6 +13,25 @@ import (
 	"github.com/awesome-gocui/gocui"
 	"github.com/dustin/go-humanize"
 )
+
+// crlf turns CRLF and a bare CR into plain newlines, a CR would send the terminal cursor back to column 0 and the
+// rest of the line would overwrite the text before it
+var crlf = strings.NewReplacer("\r\n", "\n", "\r", "\n")
+
+// escapeLines escapes the control characters of image controlled text (ESC, BEL, BS...) so the image can't drive
+// the terminal or recolor the pane, but keeps its line breaks so a multi-line command still reads as multiple lines.
+func escapeLines(s string) string {
+	lines := strings.Split(crlf.Replace(s), "\n")
+	for i, l := range lines {
+		// tabs are safe (gocui expands them) and indent heredoc commands, so they stay
+		parts := strings.Split(l, "\t")
+		for j := range parts {
+			parts[j] = filetree.EscapeControl(parts[j])
+		}
+		lines[i] = strings.Join(parts, "\t")
+	}
+	return strings.Join(lines, "\n")
+}
 
 type LayerDetails struct {
 	gui          *gocui.Gui
@@ -89,7 +109,7 @@ func (v *LayerDetails) Render() error {
 
 	tags := "(none)"
 	if len(v.CurrentLayer.Names) > 0 {
-		tags = strings.Join(v.CurrentLayer.Names, ", ")
+		tags = filetree.EscapeControl(strings.Join(v.CurrentLayer.Names, ", "))
 	}
 
 	lines = append(lines, []string{
@@ -97,7 +117,7 @@ func (v *LayerDetails) Render() error {
 		format.Header("Size:   ") + humanize.Bytes(v.CurrentLayer.Size),
 		format.Header("Digest: ") + v.CurrentLayer.Digest,
 		format.Header("Command:"),
-		v.CurrentLayer.Command,
+		escapeLines(v.CurrentLayer.Command),
 	}...)
 
 	v.body.Clear()

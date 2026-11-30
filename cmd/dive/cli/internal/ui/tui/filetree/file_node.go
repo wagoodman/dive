@@ -133,12 +133,12 @@ func (node *FileNode) String() string {
 	if node.Data.FileInfo.TypeFlag == tar.TypeSymlink || node.Data.FileInfo.TypeFlag == tar.TypeLink {
 		display += " → " + node.Data.FileInfo.Linkname
 	}
-	return diffTypeColor[node.Data.DiffType].Sprint(escapeControl(display))
+	return diffTypeColor[node.Data.DiffType].Sprint(EscapeControl(display))
 }
 
-// escapeControl replaces control characters with their Go escape (e.g. a newline becomes `\n`), so a hostile file
+// EscapeControl replaces control characters with their Go escape (e.g. a newline becomes `\n`), so a hostile file
 // name can't span rows or send escape sequences to the terminal.
-func escapeControl(s string) string {
+func EscapeControl(s string) string {
 	if !strings.ContainsFunc(s, unicode.IsControl) {
 		return s
 	}
@@ -219,7 +219,10 @@ func (node *FileNode) GetSize() int64 {
 		sizeBytes = node.Data.FileInfo.Size
 	} else {
 		sizer := func(curNode *FileNode) error {
-
+			// hidden rows don't count, so a tree sorted by size orders the same as its copy with hidden nodes removed
+			if curNode.Data.ViewInfo.Hidden {
+				return nil
+			}
 			if curNode.Data.DiffType != Removed || node.Data.DiffType == Removed {
 				sizeBytes += curNode.Data.FileInfo.Size
 			}

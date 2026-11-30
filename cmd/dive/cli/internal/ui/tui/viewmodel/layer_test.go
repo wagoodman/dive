@@ -14,3 +14,8 @@ func TestLayerStringIsSingleLine(t *testing.T) {
 		assert.Equal(t, "    1 B  a↵b", l.String(), "command %q", cmd)
 	}
 }
+
+func TestLayerStringEscapesControlCharacters(t *testing.T) {
+	l := NewLayers([]dive.Layer{{Index: 1, Command: "a\x1b]0;pwned\x07b\bc\x1b[31m\u0085d", Size: 1}})[0]
+	assert.Equal(t, `    1 B  a\x1b]0;pwned\ab\bc\x1b[31m\u0085d`, l.String())
+}

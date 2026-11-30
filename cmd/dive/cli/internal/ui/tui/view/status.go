@@ -3,6 +3,7 @@ package view
 import (
 	"fmt"
 	"github.com/anchore/go-logger"
+	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/filetree"
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/format"
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/key"
 	"github.com/wagoodman/dive/internal/log"
@@ -52,7 +53,8 @@ func (v *Status) CurrentView() Helper {
 
 // Notify shows msg in place of the key help on the next render only
 func (v *Status) Notify(msg string) {
-	v.notice = msg
+	// the status bar is one row, a newline (e.g. from a file name) would push the rest of msg out of sight
+	v.notice = filetree.EscapeControl(msg)
 }
 
 func (v *Status) Name() string {

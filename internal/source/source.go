@@ -102,31 +102,43 @@ func schemeSource(scheme string) (string, bool) {
 // image back (e.g. an interrupt while a provider is still copying the image).
 var tempDirs = file.NewTempDirGenerator("dive")
 
-// loading counts the Loads still running, Cleanup waits for them
-var loading sync.WaitGroup
+// loading maps the done channel of every running Load to its context.CancelFunc. Not a WaitGroup: a Cleanup that
+// times out would leave a Wait behind that a later Load's Add races with.
+var loading sync.Map
 
-// Cleanup removes the temp dirs of every image Load has read (or is still reading). Loads still running get up to
-// wait to return first, since a provider that is still copying would otherwise start a fresh temp dir after the
-// cleanup. It is safe to call more than once and concurrently with img.Cleanup(). Meant for the end of the process,
-// when interrupted work never returned.
+// Cleanup removes the temp dirs of every image Load has read (or is still reading). Loads still running are
+// cancelled and get up to wait to return first, since a provider that is still copying would otherwise start a fresh
+// temp dir after the cleanup. It is safe to call more than once and concurrently with img.Cleanup(). Meant for the end
+// of the process, when interrupted work never returned.
 func Cleanup(wait time.Duration) error {
-	done := make(chan struct{})
-	go func() {
-		loading.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(wait):
-	}
+	// the caller's context may still be live, e.g. a UI that failed to start exits with the pull still going
+	loading.Range(func(_, cancel any) bool {
+		cancel.(context.CancelFunc)()
+		return true
+	})
+	timeout := time.After(wait)
+	loading.Range(func(done, _ any) bool {
+		select {
+		case <-done.(chan struct{}):
+			return true
+		case <-timeout:
+			return false
+		}
+	})
 	return tempDirs.Cleanup()
 }
 
 // Load resolves the user reference (see Parse) and reads the image with stereoscope. The caller owns the returned
 // image and should call img.Cleanup() when done with it; Cleanup is the backstop for paths that never get there.
 func Load(ctx context.Context, input string, cfg Config) (*image.Image, error) {
-	loading.Add(1)
-	defer loading.Done()
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	loading.Store(done, cancel)
+	defer func() {
+		loading.Delete(done)
+		close(done)
+		cancel()
+	}()
 
 	src, ref := Parse(input, cfg.Source)
 

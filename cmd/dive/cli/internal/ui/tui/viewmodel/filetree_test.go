@@ -215,6 +215,97 @@ func TestFileTreeDirCollapseAll(t *testing.T) {
 	runTestCase(t, vm, width, height, nil)
 }
 
+func TestFileTreeCollapseDirPreference(t *testing.T) {
+	img := imagefixture.Load(t, "test-docker-image")
+	result, err := dive.Analyze(context.Background(), "test-docker-image", img)
+	require.NoError(t, err)
+	prefs := tui.DefaultPreferences()
+	prefs.CollapseFiletreeDirectory = true
+	vm, err := NewFileTreeViewModel(tui.Config{Analysis: result, Preferences: prefs}, 0)
+	require.NoError(t, err)
+
+	assertAllDirs := func(collapsed bool, msg string) {
+		t.Helper()
+		require.NoError(t, vm.ModelTree.VisitDepthChildFirst(func(n *filetree.FileNode) error {
+			if n.Data.FileInfo.IsDir {
+				assert.Equal(t, collapsed, n.Data.ViewInfo.Collapsed, "%s: %s", msg, n.Path())
+			}
+			return nil
+		}, nil))
+	}
+
+	assertAllDirs(true, "at startup")
+
+	// dirs only the next layer's tree has start collapsed too
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	assertAllDirs(true, "after layer change")
+
+	// the first collapse all toggle expands instead of doing nothing
+	require.NoError(t, vm.ToggleCollapseAll())
+	assertAllDirs(false, "after toggle")
+}
+
+func TestFileTreeCollapseAllAppliesToCachedTrees(t *testing.T) {
+	dir := func(name string) imagefixture.Entry { return imagefixture.Entry{Name: name, Type: tar.TypeDir} }
+	file := func(name string) imagefixture.Entry { return imagefixture.Entry{Name: name, Content: name} }
+	vm := initializeSpecViewModel(t,
+		[]imagefixture.Entry{dir("a/"), file("a/x")},
+		[]imagefixture.Entry{dir("b/"), file("b/y")},
+	)
+
+	collapsed := func(path string) bool {
+		t.Helper()
+		n, err := vm.ModelTree.GetNode(path)
+		require.NoError(t, err)
+		return n.Data.ViewInfo.Collapsed
+	}
+
+	// the layer 1 tree gets cached with /b collapsed
+	require.NoError(t, vm.ToggleCollapseAll())
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	require.True(t, collapsed("/b"))
+
+	// expanding everything on layer 0 has to reach /b too, even though only the layer 1 tree has it
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 0, 0))
+	require.NoError(t, vm.ToggleCollapseAll())
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	assert.False(t, collapsed("/b"), "stale collapse state on a cached tree")
+}
+
+func TestFileTreeManualCollapseKeptAcrossLayers(t *testing.T) {
+	dir := func(name string) imagefixture.Entry { return imagefixture.Entry{Name: name, Type: tar.TypeDir} }
+	file := func(name string) imagefixture.Entry { return imagefixture.Entry{Name: name, Content: name} }
+	vm := initializeSpecViewModel(t,
+		[]imagefixture.Entry{dir("a/"), file("a/x")},
+		[]imagefixture.Entry{dir("a/"), file("a/x"), dir("b/"), file("b/y")},
+	)
+
+	collapsed := func(path string) bool {
+		t.Helper()
+		n, err := vm.ModelTree.GetNode(path)
+		require.NoError(t, err)
+		return n.Data.ViewInfo.Collapsed
+	}
+
+	// collapse all on, then expand /a by hand: /a stays expanded on the next layer, /b follows collapse all
+	require.NoError(t, vm.ToggleCollapseAll())
+	assertPath(t, vm, "/a", "cursor")
+	require.NoError(t, vm.ToggleCollapse())
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	assert.False(t, collapsed("/a"), "hand expanded /a")
+	assert.True(t, collapsed("/b"), "/b under collapse all")
+
+	// collapse all off, then collapse /a by hand: same thing the other way around, also on a cached tree
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 0, 0))
+	require.NoError(t, vm.ToggleCollapseAll())
+	vm.ResetCursor()
+	require.NoError(t, vm.ToggleCollapse())
+	require.True(t, collapsed("/a"))
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	assert.True(t, collapsed("/a"), "hand collapsed /a")
+	assert.False(t, collapsed("/b"), "/b with collapse all off")
+}
+
 func TestFileTreeSelectLayer(t *testing.T) {
 	vm := initializeTestViewModel(t)
 
@@ -247,6 +338,74 @@ func TestFileTreeSortOrderKeptAcrossLayers(t *testing.T) {
 	require.NoError(t, vm.ToggleSortOrder())
 	require.NoError(t, vm.SetTreeByLayer(0, 0, 0, 0))
 	assert.Equal(t, filetree.SortOrder(filetree.ByName), vm.ModelTree.SortOrder)
+}
+
+func initializeSpecViewModel(t *testing.T, layers ...[]imagefixture.Entry) *FileTreeViewModel {
+	t.Helper()
+	img := imagefixture.LoadSpec(t, imagefixture.Spec{Format: imagefixture.OCISave, Compression: imagefixture.Gzip, Layers: layers})
+	analysis, err := dive.Analyze(context.Background(), "spec", img)
+	require.NoError(t, err)
+
+	vm, err := NewFileTreeViewModel(tui.Config{Analysis: analysis, Preferences: tui.DefaultPreferences()}, 0)
+	require.NoError(t, err)
+	return vm
+}
+
+func TestFileTreeSortBySizeWithHiddenRows(t *testing.T) {
+	dir := func(name string) imagefixture.Entry { return imagefixture.Entry{Name: name, Type: tar.TypeDir} }
+	file := func(name string, size int) imagefixture.Entry {
+		return imagefixture.Entry{Name: name, Content: strings.Repeat("x", size)}
+	}
+	vm := initializeSpecViewModel(t,
+		[]imagefixture.Entry{dir("a/"), file("a/big", 10_000), dir("b/")},
+		[]imagefixture.Entry{dir("a/"), file("a/small", 1), dir("b/"), file("b/medium", 100)},
+	)
+
+	width, height := 100, 100
+	vm.Setup(0, height)
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	require.NoError(t, vm.ToggleSortOrder())
+	vm.ToggleShowDiffType(filetree.Unmodified)
+	require.NoError(t, vm.Update(nil, width, height))
+	vm.ResetCursor()
+
+	// /a holds the most bytes but only /a/small is visible, so /b renders first and the cursor has to agree
+	rows := strings.Split(strings.TrimSuffix(vm.ViewTree.String(false), "\n"), "\n")
+	want := []string{"/b", "/b/medium", "/a", "/a/small"}
+	require.Len(t, rows, len(want))
+	for i, p := range want {
+		if i > 0 {
+			require.True(t, vm.CursorDown())
+		}
+		assertPath(t, vm, p, "row "+rows[i])
+		assert.True(t, strings.HasSuffix(rows[i], filepath.Base(p)), "row %d renders %q", i, rows[i])
+	}
+
+	assertRows := func(msg string, want ...string) {
+		t.Helper()
+		vm.ResetCursor()
+		rows := strings.Split(strings.TrimSuffix(vm.ViewTree.String(false), "\n"), "\n")
+		require.Len(t, rows, len(want), msg)
+		for i, p := range want {
+			if i > 0 {
+				require.True(t, vm.CursorDown(), msg)
+			}
+			assertPath(t, vm, p, msg+": row "+rows[i])
+			assert.True(t, strings.HasSuffix(rows[i], filepath.Base(p)), "%s: row %d renders %q", msg, i, rows[i])
+		}
+	}
+
+	// showing them again brings back the order by full size
+	vm.ToggleShowDiffType(filetree.Unmodified)
+	require.NoError(t, vm.Update(nil, width, height))
+	assertRows("unmodified shown again", "/a", "/a/big", "/a/small", "/b", "/b/medium")
+
+	// same thing when the filter is what hides /a/big
+	require.NoError(t, vm.Update(regexp.MustCompile("small|medium"), width, height))
+	assertRows("filtered", "/b", "/b/medium", "/a", "/a/small")
+
+	require.NoError(t, vm.Update(nil, width, height))
+	assertRows("filter cleared", "/a", "/a/big", "/a/small", "/b", "/b/medium")
 }
 
 func TestFileShowAggregateChanges(t *testing.T) {
@@ -309,6 +468,33 @@ func TestFileTreePageUp(t *testing.T) {
 	checkError(t, err, "unable to page up")
 
 	runTestCase(t, vm, width, height, nil)
+}
+
+func TestFileTreePageFromBottomRow(t *testing.T) {
+	vm := initializeTestViewModel(t)
+
+	width, height := 100, 10
+	vm.Setup(0, height)
+	vm.ShowAttributes = true
+	require.NoError(t, vm.Update(nil, width, height))
+
+	assertHighlighted := func(msg string) {
+		t.Helper()
+		assert.GreaterOrEqual(t, vm.bufferIndex, 0, msg)
+		assert.LessOrEqual(t, vm.bufferIndex, vm.height(), msg)
+		assert.Equal(t, vm.TreeIndex, vm.bufferIndexLowerBound+vm.bufferIndex, msg)
+	}
+
+	for vm.bufferIndex < vm.height() {
+		require.True(t, vm.CursorDown())
+	}
+	require.NoError(t, vm.PageDown())
+	assertHighlighted("page down from the bottom row")
+	require.True(t, vm.CursorDown())
+	assertHighlighted("down after page down")
+
+	require.NoError(t, vm.PageUp())
+	assertHighlighted("page up")
 }
 
 func TestFileTreeDirCursorRight(t *testing.T) {
@@ -383,6 +569,107 @@ func TestFileTreeNavigateWithActiveFilter(t *testing.T) {
 	require.NoError(t, vm.CursorRight())
 	assert.False(t, node.Data.ViewInfo.Collapsed, "expected /etc to expand under the filter")
 	assertPath(t, vm, "/etc/network", "right under filter")
+}
+
+func TestFileTreeCursorFollowsNodeOnFilterChange(t *testing.T) {
+	vm := initializeTestViewModel(t)
+
+	width, height := 100, 1000
+	vm.Setup(0, height)
+	require.NoError(t, vm.Update(nil, width, height))
+
+	moveCursorTo(t, vm, "/etc/network")
+	require.NoError(t, vm.Update(regexp.MustCompile("network"), width, height))
+	assertPath(t, vm, "/etc/network", "after filter")
+	require.NoError(t, vm.Update(nil, width, height))
+	assertPath(t, vm, "/etc/network", "after clearing the filter")
+
+	// a node the filter hides hands the cursor to its nearest visible ancestor
+	moveCursorTo(t, vm, "/etc/group")
+	require.NoError(t, vm.Update(regexp.MustCompile("network"), width, height))
+	assertPath(t, vm, "/etc", "filtered out")
+}
+
+// initializeDiffTypesViewModel has, as layer 1 shows it: /a and /a/x modified, /b modified, /b/n added, /b/y
+// unmodified, /c and its files added. Layer 2 only adds /d/q.
+func initializeDiffTypesViewModel(t *testing.T) *FileTreeViewModel {
+	t.Helper()
+	dir := func(name string) imagefixture.Entry { return imagefixture.Entry{Name: name, Type: tar.TypeDir} }
+	file := func(name, content string) imagefixture.Entry { return imagefixture.Entry{Name: name, Content: content} }
+	return initializeSpecViewModel(t,
+		[]imagefixture.Entry{dir("a/"), file("a/x", "x"), dir("b/"), file("b/y", "y")},
+		[]imagefixture.Entry{dir("a/"), file("a/x", "changed"), dir("b/"), file("b/n", "n"), dir("c/"), file("c/w", "w"), file("c/z", "z")},
+		[]imagefixture.Entry{dir("d/"), file("d/q", "q")},
+	)
+}
+
+func moveCursorTo(t *testing.T, vm *FileTreeViewModel, path string) {
+	t.Helper()
+	vm.ResetCursor()
+	for vm.CurrentNode().Path() != path {
+		require.True(t, vm.CursorDown(), "never reached %s", path)
+	}
+}
+
+func TestFileTreeCursorFollowsNodeOnDiffTypeChange(t *testing.T) {
+	vm := initializeDiffTypesViewModel(t)
+
+	width, height := 100, 100
+	vm.Setup(0, height)
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	require.NoError(t, vm.Update(nil, width, height))
+
+	// hiding /b/y moves /c/w up a row, the cursor goes with it
+	moveCursorTo(t, vm, "/c/w")
+	vm.ToggleShowDiffType(filetree.Unmodified)
+	require.NoError(t, vm.Update(nil, width, height))
+	assertPath(t, vm, "/c/w", "after hiding unmodified")
+
+	vm.ToggleShowDiffType(filetree.Unmodified)
+	require.NoError(t, vm.Update(nil, width, height))
+	assertPath(t, vm, "/c/w", "after showing unmodified")
+
+	// a node that gets hidden hands the cursor to its nearest visible ancestor
+	moveCursorTo(t, vm, "/b/n")
+	vm.ToggleShowDiffType(filetree.Added)
+	require.NoError(t, vm.Update(nil, width, height))
+	assertPath(t, vm, "/b", "after hiding added")
+}
+
+func TestFileTreeCursorAfterFilterWithNoMatches(t *testing.T) {
+	vm := initializeDiffTypesViewModel(t)
+
+	width, height := 100, 100
+	vm.Setup(0, height)
+	require.NoError(t, vm.Update(nil, width, height))
+	moveCursorTo(t, vm, "/b/y")
+
+	require.NoError(t, vm.Update(regexp.MustCompile("does-not-exist"), width, height))
+	assert.Nil(t, vm.CurrentNode())
+	assert.Equal(t, 0, vm.TreeIndex)
+
+	// nothing was selected to follow, the cursor lands on a real row
+	require.NoError(t, vm.Update(nil, width, height))
+	assertPath(t, vm, "/a", "after clearing the filter")
+}
+
+func TestFileTreeCursorInRangeAfterLayerChangeWithHiddenType(t *testing.T) {
+	vm := initializeDiffTypesViewModel(t)
+
+	width, height := 100, 100
+	vm.Setup(0, height)
+	require.NoError(t, vm.SetTreeByLayer(0, 0, 1, 1))
+	vm.ToggleShowDiffType(filetree.Unmodified)
+	require.NoError(t, vm.Update(nil, width, height))
+	moveCursorTo(t, vm, "/c/z")
+
+	// layer 2 only shows /d and /d/q
+	require.NoError(t, vm.SetTreeByLayer(0, 1, 2, 2))
+	require.NoError(t, vm.Update(nil, width, height))
+	assert.LessOrEqual(t, vm.TreeIndex, vm.ModelTree.VisibleSize())
+	assert.Equal(t, vm.TreeIndex, vm.bufferIndexLowerBound+vm.bufferIndex)
+	require.NotNil(t, vm.CurrentNode())
+	assert.Contains(t, []string{"/d", "/d/q"}, vm.CurrentNode().Path())
 }
 
 func TestFileTreeNavigateWithEmptyFilterResult(t *testing.T) {

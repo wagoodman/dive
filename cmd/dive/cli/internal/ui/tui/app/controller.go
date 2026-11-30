@@ -215,15 +215,15 @@ func (c *controller) PrevPane() (err error) {
 	return c.UpdateAndRender()
 }
 
-// ToggleView switches between the file view and the layer view and re-renders the screen.
+// ToggleView switches between the file view and the left column (landing on the layer view) and re-renders the screen.
 func (c *controller) ToggleView() (err error) {
 	v := c.gui.CurrentView()
-	if v == nil || v.Name() == c.views.Layer.Name() {
-		_, err = c.gui.SetCurrentView(c.views.Tree.Name())
-		c.views.Status.SetCurrentView(c.views.Tree)
-	} else {
+	if v != nil && v.Name() == c.views.Tree.Name() {
 		_, err = c.gui.SetCurrentView(c.views.Layer.Name())
 		c.views.Status.SetCurrentView(c.views.Layer)
+	} else {
+		_, err = c.gui.SetCurrentView(c.views.Tree.Name())
+		c.views.Status.SetCurrentView(c.views.Tree)
 	}
 
 	if err != nil {

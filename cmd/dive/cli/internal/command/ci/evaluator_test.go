@@ -209,3 +209,20 @@ func Test_NewStats_NoUserBytes(t *testing.T) {
 	require.NotContains(t, eval.Report, "Inf")
 	require.NotContains(t, eval.Report, "NaN")
 }
+
+func Test_RuleMessages_ReadTrue(t *testing.T) {
+	// rounded to two decimals these would print as equal to the threshold
+	eff, err := NewLowestEfficiencyRule("0.9")
+	require.NoError(t, err)
+	_, msg := eff.Evaluate(Stats{Efficiency: 0.8996})
+	require.Contains(t, msg, "efficiency=0.8996 < threshold=0.9")
+
+	wasted, err := NewHighestUserWastedPercentRule("0.1")
+	require.NoError(t, err)
+	_, msg = wasted.Evaluate(Stats{WastedUserPercent: 0.1004})
+	require.Contains(t, msg, "user-wasted-bytes=0.1004 > threshold=0.1")
+
+	// values that read fine keep the usual two decimals
+	_, msg = wasted.Evaluate(Stats{WastedUserPercent: 0.48123})
+	require.Contains(t, msg, "user-wasted-bytes=0.48 > threshold=0.1")
+}

@@ -85,7 +85,7 @@ func main() {
 	app.Run()
 
 	// on an interrupt clio returns here without waiting for the command, which then never cleans up its image.
-	// (on an error exit clio calls os.Exit instead, but the command has already finished and cleaned up then). A
+	// (on an error exit clio calls os.Exit instead, cli cleans up from its exit code hook for that path). A
 	// second interrupt while Run is still running makes its deferred os.Exit(1) skip this, which can leave temp dirs
 	// behind. clio has stopped listening for signals by now, so ignore them for the bounded wait, otherwise another
 	// ctrl-c would kill dive mid cleanup.
