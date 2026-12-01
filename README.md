@@ -144,6 +144,14 @@ curl -fOL "https://github.com/wagoodman/dive/releases/download/v${DIVE_VERSION}/
 rpm -i dive_${DIVE_VERSION}_linux_amd64.rpm
 ```
 
+**openSUSE**
+
+Available in the [official repositories](https://software.opensuse.org/package/dive) and can be installed via [zypper](https://en.opensuse.org/Portal:Zypper):
+
+```bash
+sudo zypper install dive
+```
+
 **Arch Linux**
 
 Available in the [extra repository](https://archlinux.org/packages/extra/x86_64/dive/) and can be installed via [pacman](https://wiki.archlinux.org/title/Pacman):
