@@ -24,6 +24,7 @@ func TestParseBuildArgs(t *testing.T) {
 		{name: "context only", args: []string{"."}, wantCtx: "."},
 		{name: "tag value is not the context", args: []string{"-t", "app", "."}, wantCtx: "."},
 		{name: "context before flags", args: []string{".", "-t", "app"}, wantCtx: "."},
+		{name: "context after end of options", args: []string{"--", "ctx"}, wantCtx: "ctx"},
 		{name: "bool flags take no value", args: []string{"--no-cache", "--pull", "-q", "ctx"}, wantCtx: "ctx"},
 		{name: "inline values", args: []string{"--tag=app", "--build-arg=A=b", "ctx"}, wantCtx: "ctx"},
 		{name: "stdin context", args: []string{"-t", "app", "-"}, wantCtx: "-"},

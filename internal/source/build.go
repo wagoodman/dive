@@ -93,6 +93,11 @@ func parseBuildArgs(args []string) (buildCtx string, hasFile bool) {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
+		case arg == "--":
+			if i+1 < len(args) {
+				buildCtx = args[len(args)-1]
+			}
+			return buildCtx, hasFile
 		case arg == "-" || !strings.HasPrefix(arg, "-"):
 			buildCtx = arg
 		case strings.HasPrefix(arg, "--"):
