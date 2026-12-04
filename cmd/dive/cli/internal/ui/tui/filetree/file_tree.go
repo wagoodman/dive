@@ -65,16 +65,22 @@ func (tree *FileTree) renderStringTreeBetween(startRow, stopRow int, showAttribu
 		sorter := GetSortOrderStrategy(tree.SortOrder)
 		keys := sorter.orderKeys(currentParams.node.Children)
 
-		var childParams = make([]renderParams, 0)
-		for idx, name := range keys {
-			child := currentParams.node.Children[name]
-			// don't visit this node...
-			if child.Data.ViewInfo.Hidden || currentParams.node.Data.ViewInfo.Collapsed {
-				continue
+		// the children that are drawn, so the last of them gets the closing branch even when hidden siblings follow it
+		var visibleKeys []string
+		if !currentParams.node.Data.ViewInfo.Collapsed {
+			for _, name := range keys {
+				if !currentParams.node.Children[name].Data.ViewInfo.Hidden {
+					visibleKeys = append(visibleKeys, name)
+				}
 			}
+		}
+
+		var childParams = make([]renderParams, 0)
+		for idx, name := range visibleKeys {
+			child := currentParams.node.Children[name]
 
 			// visit this node...
-			isLast := idx == (len(currentParams.node.Children) - 1)
+			isLast := idx == (len(visibleKeys) - 1)
 			showCollapsed := child.Data.ViewInfo.Collapsed && len(child.Children) > 0
 
 			// completely copy the reference slice

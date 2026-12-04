@@ -693,3 +693,26 @@ func TestRemoveOnIterate(t *testing.T) {
 	}
 
 }
+
+func TestStringHiddenLastChild(t *testing.T) {
+	tree := NewFileTree()
+	tree.Root.AddChild("a", FileInfo{})
+	b := tree.Root.AddChild("b", FileInfo{})
+	b.AddChild("b1", FileInfo{})
+	hiddenInB := b.AddChild("b2", FileInfo{})
+	hiddenInB.Data.ViewInfo.Hidden = true
+	hidden := tree.Root.AddChild("c", FileInfo{})
+	hidden.Data.ViewInfo.Hidden = true
+
+	// the last drawn sibling closes its branch, hidden siblings after it don't count
+	expected :=
+		`├── a
+└── b
+    └── b1
+`
+	actual := tree.String(false)
+
+	if expected != actual {
+		t.Errorf("Expected tree string:\n--->%s<---\nGot:\n--->%s<---", expected, actual)
+	}
+}
