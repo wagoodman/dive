@@ -14,6 +14,7 @@ import (
 
 // Stats is what the CI rules and report read from an analysis.
 type Stats struct {
+	SizeBytes         uint64
 	Efficiency        float64
 	WastedBytes       uint64
 	WastedUserPercent float64
@@ -24,6 +25,7 @@ type Stats struct {
 // NewStats reads the CI stats of a stereoscope based analysis.
 func NewStats(analysis *dive.Analysis) Stats {
 	stats := Stats{
+		SizeBytes:         analysis.SizeBytes,
 		Efficiency:        analysis.Efficiency,
 		WastedBytes:       analysis.WastedBytes,
 		WastedUserPercent: analysis.WastedUserPercent,
@@ -196,6 +198,7 @@ func (e Evaluator) renderAnalysisSection(analysis Stats) string {
 
 	rows := []string{
 		formatKeyValue(e.format, "efficiency", fmt.Sprintf("%.2f %%", analysis.Efficiency*100)),
+		formatKeyValue(e.format, "imageSize", fmt.Sprintf("%d bytes (%s)", analysis.SizeBytes, humanize.Bytes(analysis.SizeBytes))),
 		formatKeyValue(e.format, "wastedBytes", fmt.Sprintf("%d bytes %s", analysis.WastedBytes, wastedByteStr)),
 		formatKeyValue(e.format, "userWastedPercent", userWastedPercent),
 	}

@@ -2,6 +2,7 @@
 [Test_Build_Dockerfile/implicit_dockerfile - 1]
 Analysis:
   efficiency:        100.00 %
+  imageSize:         <image size>
   wastedBytes:       131 bytes (131 B)
   userWastedPercent: 71.98 %
 
@@ -25,6 +26,7 @@ PASS [pass:3]
 [Test_Build_Dockerfile/explicit_file_flag - 1]
 Analysis:
   efficiency:        100.00 %
+  imageSize:         <image size>
   wastedBytes:       131 bytes (131 B)
   userWastedPercent: 71.98 %
 
@@ -48,6 +50,7 @@ PASS [pass:3]
 [Test_Build_Containerfile/implicit_containerfile - 1]
 Analysis:
   efficiency:        100.00 %
+  imageSize:         <image size>
   wastedBytes:       131 bytes (131 B)
   userWastedPercent: 71.98 %
 
@@ -71,6 +74,7 @@ PASS [pass:3]
 [Test_Build_Containerfile/explicit_file_flag - 1]
 Analysis:
   efficiency:        100.00 %
+  imageSize:         <image size>
   wastedBytes:       131 bytes (131 B)
   userWastedPercent: 71.98 %
 
@@ -111,6 +115,7 @@ View build details: docker-desktop://<redacted>
 [Test_Build_CI_gate_fail - 1]
 Analysis:
   efficiency:        100.00 %
+  imageSize:         <image size>
   wastedBytes:       131 bytes (131 B)
   userWastedPercent: 71.98 %
 

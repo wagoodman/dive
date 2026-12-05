@@ -21,7 +21,7 @@
           "message": "0.9"
         }
       },
-      "report": "Analysis:\n  efficiency:        99.67 %\n  wastedBytes:       17 bytes (17 B)\n  userWastedPercent: 56.67 %\n\nInefficient Files:\n  Count  Wasted Space  File Path\n  2      11 B          /etc/os-release\n  2      6 B           /app/main.txt\n\nEvaluation:\n  FAIL  highestUserWastedPercent (too many bytes wasted, relative to the user bytes added (%-user-wasted-bytes=0.57 \u003e threshold=0.1))\n  SKIP  highestWastedBytes (disabled)\n  PASS  lowestEfficiency (0.9)\n\nFAIL [pass:1 fail:1 skip:1]"
+      "report": "Analysis:\n  efficiency:        99.67 %\n  imageSize:         5089 bytes (5.1 kB)\n  wastedBytes:       17 bytes (17 B)\n  userWastedPercent: 56.67 %\n\nInefficient Files:\n  Count  Wasted Space  File Path\n  2      11 B          /etc/os-release\n  2      6 B           /app/main.txt\n\nEvaluation:\n  FAIL  highestUserWastedPercent (too many bytes wasted, relative to the user bytes added (%-user-wasted-bytes=0.57 \u003e threshold=0.1))\n  SKIP  highestWastedBytes (disabled)\n  PASS  lowestEfficiency (0.9)\n\nFAIL [pass:1 fail:1 skip:1]"
     },
     "dive-ci": {
       "pass": false,
@@ -39,7 +39,7 @@
           "message": "0.95"
         }
       },
-      "report": "Analysis:\n  efficiency:        99.67 %\n  wastedBytes:       17 bytes (17 B)\n  userWastedPercent: 56.67 %\n\nInefficient Files:\n  Count  Wasted Space  File Path\n  2      11 B          /etc/os-release\n  2      6 B           /app/main.txt\n\nEvaluation:\n  FAIL  highestUserWastedPercent (too many bytes wasted, relative to the user bytes added (%-user-wasted-bytes=0.57 \u003e threshold=0.5))\n  PASS  highestWastedBytes (20Mb)\n  PASS  lowestEfficiency (0.95)\n\nFAIL [pass:2 fail:1]"
+      "report": "Analysis:\n  efficiency:        99.67 %\n  imageSize:         5089 bytes (5.1 kB)\n  wastedBytes:       17 bytes (17 B)\n  userWastedPercent: 56.67 %\n\nInefficient Files:\n  Count  Wasted Space  File Path\n  2      11 B          /etc/os-release\n  2      6 B           /app/main.txt\n\nEvaluation:\n  FAIL  highestUserWastedPercent (too many bytes wasted, relative to the user bytes added (%-user-wasted-bytes=0.57 \u003e threshold=0.5))\n  PASS  highestWastedBytes (20Mb)\n  PASS  lowestEfficiency (0.95)\n\nFAIL [pass:2 fail:1]"
     }
   }
 }

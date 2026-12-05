@@ -255,7 +255,7 @@ if you are using an alternative runtime (Colima etc) then you may need to specif
 
 ## CI Integration
 
-When running dive with the environment variable `CI=true` then the dive UI will be bypassed and will instead analyze your docker image, giving it a pass/fail indication via return code. Currently there are three metrics supported via a `.dive-ci` file that you can put at the root of your repo:
+When running dive with the environment variable `CI=true` then the dive UI will be bypassed and will instead analyze your docker image, giving it a pass/fail indication via return code. The analysis report shows the sum of all layer sizes, including the base layer (the same value as `image.sizeBytes` in the JSON export). Currently there are three metrics supported via a `.dive-ci` file that you can put at the root of your repo:
 ```
 rules:
   # If the efficiency is measured below X%, mark as failed.

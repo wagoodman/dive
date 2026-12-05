@@ -16,7 +16,7 @@ func Test_Build_Dockerfile(t *testing.T) {
 		stdout := Capture().WithStdout().WithSuppress().Run(t, func() {
 			require.NoError(t, rootCmd.Execute())
 		})
-		snaps.MatchSnapshot(t, stdout)
+		snaps.MatchSnapshot(t, normalizeImageSize(stdout))
 	})
 
 	t.Run("explicit file flag", func(t *testing.T) {
@@ -24,7 +24,7 @@ func Test_Build_Dockerfile(t *testing.T) {
 		stdout := Capture().WithStdout().WithSuppress().Run(t, func() {
 			require.NoError(t, rootCmd.Execute())
 		})
-		snaps.MatchSnapshot(t, stdout)
+		snaps.MatchSnapshot(t, normalizeImageSize(stdout))
 	})
 }
 
@@ -37,7 +37,7 @@ func Test_Build_Containerfile(t *testing.T) {
 		stdout := Capture().WithStdout().WithSuppress().Run(t, func() {
 			require.NoError(t, rootCmd.Execute())
 		})
-		snaps.MatchSnapshot(t, stdout)
+		snaps.MatchSnapshot(t, normalizeImageSize(stdout))
 	})
 
 	t.Run("explicit file flag", func(t *testing.T) {
@@ -45,7 +45,7 @@ func Test_Build_Containerfile(t *testing.T) {
 		stdout := Capture().WithStdout().WithSuppress().Run(t, func() {
 			require.NoError(t, rootCmd.Execute())
 		})
-		snaps.MatchSnapshot(t, stdout)
+		snaps.MatchSnapshot(t, normalizeImageSize(stdout))
 	})
 }
 
@@ -58,7 +58,7 @@ func Test_Build_CI_gate_fail(t *testing.T) {
 		// failing gate should result in a non-zero exit code
 		require.Error(t, rootCmd.Execute())
 	})
-	snaps.MatchSnapshot(t, stdout)
+	snaps.MatchSnapshot(t, normalizeImageSize(stdout))
 
 }
 
