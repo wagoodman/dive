@@ -6,6 +6,7 @@ Evaluating image              [rules: 3]
 
 Analysis:
   efficiency:        100.00 %
+  imageSize:         <image size>
   wastedBytes:       0 bytes 
   userWastedPercent: 0 %
 
@@ -27,6 +28,7 @@ Evaluating image              [rules: 3]
 
 Analysis:
   efficiency:        100.00 %
+  imageSize:         <image size>
   wastedBytes:       0 bytes 
   userWastedPercent: 0 %
 
@@ -48,6 +50,7 @@ Evaluating image              [rules: 3]
 
 Analysis:
   efficiency:        100.00 %
+  imageSize:         <image size>
   wastedBytes:       0 bytes 
   userWastedPercent: 0 %
 
@@ -69,6 +72,7 @@ Evaluating image              [rules: 3]
 
 Analysis:
   efficiency:        100.00 %
+  imageSize:         <image size>
   wastedBytes:       0 bytes 
   userWastedPercent: 0 %
 
@@ -90,6 +94,7 @@ Evaluating image              [rules: 3]
 
 Analysis:
   efficiency:        97.38 %
+  imageSize:         <image size>
   wastedBytes:       32025 bytes (32 kB)
   userWastedPercent: 48.35 %
 
@@ -116,6 +121,7 @@ Evaluating image              [rules: 3]
 
 Analysis:
   efficiency:        97.38 %
+  imageSize:         <image size>
   wastedBytes:       32025 bytes (32 kB)
   userWastedPercent: 48.35 %
 

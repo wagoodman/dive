@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -90,6 +91,13 @@ func requireDocker(t testing.TB) {
 func sanitize(t testing.TB, s string) string {
 	t.Helper()
 	return strings.ReplaceAll(s, repoRoot(t), "<repo>")
+}
+
+var imageSizeLine = regexp.MustCompile(`(?m)^(  imageSize:[ ]+)\d+ bytes \([^\n]+\)$`)
+
+// normalizeImageSize keeps engine snapshots independent of layer sizes reported by the runtime.
+func normalizeImageSize(s string) string {
+	return imageSizeLine.ReplaceAllString(s, "${1}<image size>")
 }
 
 func repoPath(t testing.TB, path string) string {

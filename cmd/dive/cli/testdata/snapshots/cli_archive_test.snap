@@ -2,6 +2,7 @@
 [Test_Archive_CI/fail - 1]
 Analysis:
   efficiency:        97.38 %
+  imageSize:         1220598 bytes (1.2 MB)
   wastedBytes:       32025 bytes (32 kB)
   userWastedPercent: 48.35 %
 
@@ -24,6 +25,7 @@ FAIL [pass:1 fail:1 skip:1]
 [Test_Archive_CI/oci-archive - 1]
 Analysis:
   efficiency:        100.00 %
+  imageSize:         2048 bytes (2.0 kB)
   wastedBytes:       0 bytes 
   userWastedPercent: 0 %
 

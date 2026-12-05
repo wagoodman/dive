@@ -125,7 +125,7 @@ func assertLoadOutput(t testing.TB, combined string) {
 	assert.Contains(t, combined, "Loading image")
 	assert.Contains(t, combined, "Analyzing image")
 	assert.Contains(t, combined, "Evaluating image")
-	snaps.MatchSnapshot(t, combined)
+	snaps.MatchSnapshot(t, normalizeImageSize(combined))
 }
 
 func Test_FetchFailure(t *testing.T) {

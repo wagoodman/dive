@@ -21,7 +21,7 @@
           "message": "image efficiency is too low (efficiency=0.08 \u003c threshold=0.9)"
         }
       },
-      "report": "Analysis:\n  efficiency:        8.40 %\n  wastedBytes:       600 bytes (600 B)\n  userWastedPercent: 1200.00 %\n\nInefficient Files:\n  Count  Wasted Space  File Path\n  2      300 B         /etc/app/sub/c.conf\n  2      200 B         /etc/app/b.conf\n  2      100 B         /etc/app/a.conf\n\nEvaluation:\n  FAIL  highestUserWastedPercent (too many bytes wasted, relative to the user bytes added (%-user-wasted-bytes=12.00 \u003e threshold=0.1))\n  SKIP  highestWastedBytes (disabled)\n  FAIL  lowestEfficiency (image efficiency is too low (efficiency=0.08 \u003c threshold=0.9))\n\nFAIL [fail:2 skip:1]"
+      "report": "Analysis:\n  efficiency:        8.40 %\n  imageSize:         655 bytes (655 B)\n  wastedBytes:       600 bytes (600 B)\n  userWastedPercent: 1200.00 %\n\nInefficient Files:\n  Count  Wasted Space  File Path\n  2      300 B         /etc/app/sub/c.conf\n  2      200 B         /etc/app/b.conf\n  2      100 B         /etc/app/a.conf\n\nEvaluation:\n  FAIL  highestUserWastedPercent (too many bytes wasted, relative to the user bytes added (%-user-wasted-bytes=12.00 \u003e threshold=0.1))\n  SKIP  highestWastedBytes (disabled)\n  FAIL  lowestEfficiency (image efficiency is too low (efficiency=0.08 \u003c threshold=0.9))\n\nFAIL [fail:2 skip:1]"
     },
     "dive-ci": {
       "pass": false,
@@ -39,7 +39,7 @@
           "message": "image efficiency is too low (efficiency=0.08 \u003c threshold=0.95)"
         }
       },
-      "report": "Analysis:\n  efficiency:        8.40 %\n  wastedBytes:       600 bytes (600 B)\n  userWastedPercent: 1200.00 %\n\nInefficient Files:\n  Count  Wasted Space  File Path\n  2      300 B         /etc/app/sub/c.conf\n  2      200 B         /etc/app/b.conf\n  2      100 B         /etc/app/a.conf\n\nEvaluation:\n  FAIL  highestUserWastedPercent (too many bytes wasted, relative to the user bytes added (%-user-wasted-bytes=12.00 \u003e threshold=0.5))\n  PASS  highestWastedBytes (20Mb)\n  FAIL  lowestEfficiency (image efficiency is too low (efficiency=0.08 \u003c threshold=0.95))\n\nFAIL [pass:1 fail:2]"
+      "report": "Analysis:\n  efficiency:        8.40 %\n  imageSize:         655 bytes (655 B)\n  wastedBytes:       600 bytes (600 B)\n  userWastedPercent: 1200.00 %\n\nInefficient Files:\n  Count  Wasted Space  File Path\n  2      300 B         /etc/app/sub/c.conf\n  2      200 B         /etc/app/b.conf\n  2      100 B         /etc/app/a.conf\n\nEvaluation:\n  FAIL  highestUserWastedPercent (too many bytes wasted, relative to the user bytes added (%-user-wasted-bytes=12.00 \u003e threshold=0.5))\n  PASS  highestWastedBytes (20Mb)\n  FAIL  lowestEfficiency (image efficiency is too low (efficiency=0.08 \u003c threshold=0.95))\n\nFAIL [pass:1 fail:2]"
     }
   }
 }

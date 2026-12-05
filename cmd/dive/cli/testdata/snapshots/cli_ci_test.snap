@@ -2,6 +2,7 @@
 [Test_CI_Fail - 1]
 Analysis:
   efficiency:        100.00 %
+  imageSize:         <image size>
   wastedBytes:       131 bytes (131 B)
   userWastedPercent: 71.98 %
 

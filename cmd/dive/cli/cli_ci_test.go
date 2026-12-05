@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -54,7 +56,7 @@ func Test_CI_Fail(t *testing.T) {
 		// failing gate should result in a non-zero exit code
 		require.Error(t, rootCmd.Execute())
 	})
-	snaps.MatchSnapshot(t, stdout)
+	snaps.MatchSnapshot(t, normalizeImageSize(stdout))
 
 }
 
@@ -112,6 +114,15 @@ func Test_CI_WithJsonExport(t *testing.T) {
 		require.ErrorContains(t, rootCmd.Execute(), "evaluation failed")
 	})
 
-	assert.FileExists(t, file)
+	data, err := os.ReadFile(file)
+	require.NoError(t, err)
+	var report struct {
+		Image struct {
+			SizeBytes uint64 `json:"sizeBytes"`
+		} `json:"image"`
+	}
+	require.NoError(t, json.Unmarshal(data, &report))
+	require.Positive(t, report.Image.SizeBytes)
+	assert.Regexp(t, fmt.Sprintf(`(?m)^  imageSize:\s+%d bytes \(`, report.Image.SizeBytes), combined)
 	assert.Contains(t, combined, "FAIL  lowestEfficiency")
 }
