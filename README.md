@@ -237,6 +237,22 @@ docker run --rm -it `
     docker.io/wagoodman/dive:latest <dive arguments...>
 ```
 
+With Docker Desktop using Linux containers, you can add a `dive` function to your PowerShell profile:
+
+```powershell
+notepad $PROFILE
+```
+
+```powershell
+function dive([Parameter(Mandatory = $true)][string]$Image, [Parameter(ValueFromRemainingArguments = $true)][string[]]$RemainingArgs) {
+    docker run --rm -it `
+        -v /var/run/docker.sock:/var/run/docker.sock `
+        docker.io/wagoodman/dive:latest $Image @RemainingArgs
+}
+```
+
+Restart PowerShell after saving the profile, then run `dive <image>` or `dive <image> <dive arguments...>`.
+
 **Note:** depending on the version of docker you are running locally you may need to specify the docker API version as an environment variable:
 ```bash
    DOCKER_API_VERSION=1.37 dive ...
