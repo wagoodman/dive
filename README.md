@@ -372,6 +372,19 @@ layer:
   # Enable showing all changes from this layer and every previous layer
   show-aggregated-changes: false
 
+colors:
+  # Colors of the TUI. Each value is one of: black, red, green, yellow, blue, magenta, cyan, white, or default
+  # (the terminal's own color). These are drawn with your terminal's palette, so your terminal theme still applies.
+
+  # text color of the selected key hint in the footer bar
+  status-selected-fg: white
+  # background color of the selected key hint in the footer bar (e.g. when the filter is open)
+  status-selected-bg: magenta
+  # background color of the top layer in layer comparisons
+  compare-top-bg: magenta
+  # background color of the bottom layer in layer comparisons
+  compare-bottom-bg: green
+
 ```
 
 dive will search for configs in the following locations, merging every file it finds (earlier files take priority):

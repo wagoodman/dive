@@ -60,12 +60,11 @@ func init() {
 
 	Selected = wrapper(color.New(color.ReverseVideo, color.Bold).SprintFunc())
 	Header = wrapper(color.New(color.Bold).SprintFunc())
-	StatusSelected = wrapper(color.New(color.BgMagenta, color.FgWhite).SprintFunc())
 	StatusNormal = wrapper(color.New(color.ReverseVideo).SprintFunc())
-	StatusControlSelected = wrapper(color.New(color.BgMagenta, color.FgWhite, color.Bold).SprintFunc())
 	StatusControlNormal = wrapper(color.New(color.ReverseVideo, color.Bold).SprintFunc())
-	CompareTop = wrapper(color.New(color.BgMagenta).SprintFunc())
-	CompareBottom = wrapper(color.New(color.BgGreen).SprintFunc())
+
+	// the theme-dependent styles (StatusSelected, StatusControlSelected, CompareTop, CompareBottom)
+	ApplyTheme(DefaultTheme())
 }
 
 func RenderNoHeader(width int, selected bool) string {

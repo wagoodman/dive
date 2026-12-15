@@ -127,4 +127,17 @@ layer:
   # show aggregated changes across all previous layers (env: DIVE_LAYER_SHOW_AGGREGATED_CHANGES)
   show-aggregated-changes: false
 
+colors:
+  # text color of the selected key hint in the footer bar (env: DIVE_COLORS_STATUS_SELECTED_FG)
+  status-selected-fg: 'white'
+
+  # background color of the selected key hint in the footer bar (env: DIVE_COLORS_STATUS_SELECTED_BG)
+  status-selected-bg: 'magenta'
+
+  # background color of the top layer in layer comparisons (env: DIVE_COLORS_COMPARE_TOP_BG)
+  compare-top-bg: 'magenta'
+
+  # background color of the bottom layer in layer comparisons (env: DIVE_COLORS_COMPARE_BOTTOM_BG)
+  compare-bottom-bg: 'green'
+
 ---

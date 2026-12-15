@@ -12,6 +12,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui"
+	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/format"
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/key"
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/layout"
 	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/layout/compound"
@@ -46,6 +47,8 @@ func Run(ctx context.Context, c tui.Config) error {
 	if len(c.Analysis.Layers) == 0 {
 		return errors.New("image has no layers")
 	}
+
+	format.ApplyTheme(c.Preferences.Theme)
 
 	// gocui waits for a resize on a terminal without a size, and with the terminal in raw mode ctrl-c can't stop it
 	if outputMode == gocui.OutputNormal {
