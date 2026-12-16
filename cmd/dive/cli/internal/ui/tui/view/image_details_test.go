@@ -2,11 +2,13 @@ package view
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
-	"github.com/mattn/go-runewidth"
+	"github.com/lunixbochs/vtclean"
 	"github.com/stretchr/testify/require"
 
+	"github.com/wagoodman/dive/cmd/dive/cli/internal/ui/tui/format"
 	"github.com/wagoodman/dive/dive"
 )
 
@@ -72,5 +74,6 @@ func TestImageDetails_RenderUpdatesHeaderOnFocusAndResize(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, v.Render())
 	width, _ := body.Size()
-	require.Equal(t, width, runewidth.StringWidth(header.BufferLines()[0]))
+	want := vtclean.Clean(strings.TrimSuffix(format.RenderHeader("Image Details", width, true), "\n"), false)
+	require.Equal(t, want, header.BufferLines()[0])
 }
