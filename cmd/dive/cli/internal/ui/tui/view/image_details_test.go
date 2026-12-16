@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/mattn/go-runewidth"
 	"github.com/stretchr/testify/require"
 
 	"github.com/wagoodman/dive/dive"
@@ -49,4 +50,27 @@ func TestImageDetails_RenderEscapesPaths(t *testing.T) {
 
 	require.NoError(t, v.Render())
 	require.Contains(t, body.BufferLines(), `    2        1.0 kB  /a\x1b]0;pwned\a\b`)
+}
+
+func TestImageDetails_RenderUpdatesHeaderOnFocusAndResize(t *testing.T) {
+	g := newTestGui(t)
+	header, _ := g.SetView("imageDetailsHeader", 0, 0, 60, 3, 0)
+	body, _ := g.SetView("imageDetails", 0, 2, 60, 8, 0)
+	v := &ImageDetails{gui: g, body: body, header: header, imageName: "img"}
+
+	require.NoError(t, v.Render())
+	unselected := header.BufferLines()[0]
+
+	_, err := g.SetCurrentView(v.Name())
+	require.NoError(t, err)
+	require.NoError(t, v.Render())
+	require.NotEqual(t, unselected, header.BufferLines()[0])
+
+	_, err = g.SetView(header.Name(), 0, 0, 42, 3, 0)
+	require.NoError(t, err)
+	_, err = g.SetView(v.Name(), 0, 2, 42, 8, 0)
+	require.NoError(t, err)
+	require.NoError(t, v.Render())
+	width, _ := body.Size()
+	require.Equal(t, width, runewidth.StringWidth(header.BufferLines()[0]))
 }
