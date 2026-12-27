@@ -16,8 +16,9 @@ Evaluation:
   FAIL  highestUserWastedPercent (too many bytes wasted, relative to the user bytes added (%-user-wasted-bytes=0.48 > threshold=0.1))
   SKIP  highestWastedBytes (disabled)
   PASS  lowestEfficiency (0.9)
+  PASS  maxLayerCount (42)
 
-FAIL [pass:1 fail:1 skip:1]
+FAIL [pass:2 fail:1 skip:1]
 
 ---
 
@@ -33,7 +34,8 @@ Evaluation:
   PASS  highestUserWastedPercent (0.90)
   PASS  highestWastedBytes (20MB)
   PASS  lowestEfficiency (0.10)
+  PASS  maxLayerCount (42)
 
-PASS [pass:3]
+PASS [pass:4]
 
 ---

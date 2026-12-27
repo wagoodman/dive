@@ -19,6 +19,7 @@ func Test_Evaluator(t *testing.T) {
 		efficiency     string
 		wastedBytes    string
 		wastedPercent  string
+		maxLayerCount  string
 		expectedPass   bool
 		expectedResult map[string]RuleStatus
 	}{
@@ -27,11 +28,13 @@ func Test_Evaluator(t *testing.T) {
 			efficiency:    "0.99",
 			wastedBytes:   "1B",
 			wastedPercent: "0.01",
+			maxLayerCount: "1",
 			expectedPass:  false,
 			expectedResult: map[string]RuleStatus{
 				"lowestEfficiency":         RuleFailed,
 				"highestWastedBytes":       RuleFailed,
 				"highestUserWastedPercent": RuleFailed,
+				"maxLayerCount":            RuleFailed,
 			},
 		},
 		{
@@ -39,11 +42,13 @@ func Test_Evaluator(t *testing.T) {
 			efficiency:    "0.9",
 			wastedBytes:   "50kB",
 			wastedPercent: "0.5",
+			maxLayerCount: "14",
 			expectedPass:  true,
 			expectedResult: map[string]RuleStatus{
 				"lowestEfficiency":         RulePassed,
 				"highestWastedBytes":       RulePassed,
 				"highestUserWastedPercent": RulePassed,
+				"maxLayerCount":            RulePassed,
 			},
 		},
 		{
@@ -51,11 +56,13 @@ func Test_Evaluator(t *testing.T) {
 			efficiency:    "disabled",
 			wastedBytes:   "disabled",
 			wastedPercent: "disabled",
+			maxLayerCount: "disabled",
 			expectedPass:  true,
 			expectedResult: map[string]RuleStatus{
 				"lowestEfficiency":         RuleDisabled,
 				"highestWastedBytes":       RuleDisabled,
 				"highestUserWastedPercent": RuleDisabled,
+				"maxLayerCount":            RuleDisabled,
 			},
 		},
 		{
@@ -63,11 +70,13 @@ func Test_Evaluator(t *testing.T) {
 			efficiency:    "0.9",
 			wastedBytes:   "1B",
 			wastedPercent: "0.5",
+			maxLayerCount: "42",
 			expectedPass:  false,
 			expectedResult: map[string]RuleStatus{
 				"lowestEfficiency":         RulePassed,
 				"highestWastedBytes":       RuleFailed,
 				"highestUserWastedPercent": RulePassed,
+				"maxLayerCount":            RulePassed,
 			},
 		},
 	}
@@ -75,7 +84,7 @@ func Test_Evaluator(t *testing.T) {
 	for _, test := range validTests {
 		t.Run(test.name, func(t *testing.T) {
 			// Create rules - these should not error
-			rules, err := Rules(test.efficiency, test.wastedBytes, test.wastedPercent)
+			rules, err := Rules(test.efficiency, test.wastedBytes, test.wastedPercent, test.maxLayerCount)
 			require.NoError(t, err)
 
 			evaluator := NewEvaluator(rules)
@@ -107,6 +116,7 @@ func Test_Evaluator_Misconfigurations(t *testing.T) {
 		efficiency    string
 		wastedBytes   string
 		wastedPercent string
+		maxLayerCount string
 		expectError   bool
 	}{
 		{
@@ -114,6 +124,7 @@ func Test_Evaluator_Misconfigurations(t *testing.T) {
 			efficiency:    "1.1", // fail!
 			wastedBytes:   "50kB",
 			wastedPercent: "0.5",
+			maxLayerCount: "42",
 			expectError:   true,
 		},
 		{
@@ -121,6 +132,7 @@ func Test_Evaluator_Misconfigurations(t *testing.T) {
 			efficiency:    "-0.1", // fail!
 			wastedBytes:   "50kB",
 			wastedPercent: "0.5",
+			maxLayerCount: "42",
 			expectError:   true,
 		},
 		{
@@ -128,6 +140,7 @@ func Test_Evaluator_Misconfigurations(t *testing.T) {
 			efficiency:    "not_a_number", // fail!
 			wastedBytes:   "50kB",
 			wastedPercent: "0.5",
+			maxLayerCount: "42",
 			expectError:   true,
 		},
 		{
@@ -135,6 +148,7 @@ func Test_Evaluator_Misconfigurations(t *testing.T) {
 			efficiency:    "0.9",
 			wastedBytes:   "not_a_size", // fail!
 			wastedPercent: "0.5",
+			maxLayerCount: "42",
 			expectError:   true,
 		},
 		{
@@ -142,6 +156,7 @@ func Test_Evaluator_Misconfigurations(t *testing.T) {
 			efficiency:    "0.9",
 			wastedBytes:   "50kB",
 			wastedPercent: "1.1", // fail!
+			maxLayerCount: "42",
 			expectError:   true,
 		},
 		{
@@ -149,6 +164,7 @@ func Test_Evaluator_Misconfigurations(t *testing.T) {
 			efficiency:    "0.9",
 			wastedBytes:   "50kB",
 			wastedPercent: "-0.1", // fail!
+			maxLayerCount: "42",
 			expectError:   true,
 		},
 		{
@@ -156,6 +172,7 @@ func Test_Evaluator_Misconfigurations(t *testing.T) {
 			efficiency:    "NaN", // fail!
 			wastedBytes:   "50kB",
 			wastedPercent: "0.5",
+			maxLayerCount: "42",
 			expectError:   true,
 		},
 		{
@@ -163,6 +180,7 @@ func Test_Evaluator_Misconfigurations(t *testing.T) {
 			efficiency:    "0.9",
 			wastedBytes:   "50kB",
 			wastedPercent: "nan", // fail!
+			maxLayerCount: "42",
 			expectError:   true,
 		},
 		{
@@ -170,13 +188,30 @@ func Test_Evaluator_Misconfigurations(t *testing.T) {
 			efficiency:    "0.9",
 			wastedBytes:   "50kB",
 			wastedPercent: "not_a_number", // fail!
+			maxLayerCount: "42",
+			expectError:   true,
+		},
+		{
+			name:          "invalid_max_layer_count_format",
+			efficiency:    "0.9",
+			wastedBytes:   "50kB",
+			wastedPercent: "0.5",
+			maxLayerCount: "not_a_number", // fail!
+			expectError:   true,
+		},
+		{
+			name:          "invalid_max_layer_count_negative",
+			efficiency:    "0.9",
+			wastedBytes:   "50kB",
+			wastedPercent: "0.5",
+			maxLayerCount: "-1", // fail!
 			expectError:   true,
 		},
 	}
 
 	for _, test := range invalidTests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := Rules(test.efficiency, test.wastedBytes, test.wastedPercent)
+			_, err := Rules(test.efficiency, test.wastedBytes, test.wastedPercent, test.maxLayerCount)
 			if test.expectError {
 				require.Error(t, err, "Expected an error for invalid configuration")
 			} else {
@@ -202,8 +237,9 @@ func Test_NewStats_NoUserBytes(t *testing.T) {
 
 	stats := NewStats(analysis)
 	require.Equal(t, analysis.WastedUserPercent, stats.WastedUserPercent)
+	require.Equal(t, 2, stats.LayerCount)
 
-	rules, err := Rules("disabled", "disabled", "0.1")
+	rules, err := Rules("disabled", "disabled", "0.1", "disabled")
 	require.NoError(t, err)
 	eval := NewEvaluator(rules).Evaluate(context.TODO(), stats)
 	require.NotContains(t, eval.Report, "Inf")
@@ -225,4 +261,27 @@ func Test_RuleMessages_ReadTrue(t *testing.T) {
 	// values that read fine keep the usual two decimals
 	_, msg = wasted.Evaluate(Stats{WastedUserPercent: 0.48123})
 	require.Contains(t, msg, "user-wasted-bytes=0.48 > threshold=0.1")
+
+	layers, err := NewMaxLayerCountRule("3")
+	require.NoError(t, err)
+	_, msg = layers.Evaluate(Stats{LayerCount: 5})
+	require.Contains(t, msg, "layer-count=5 > threshold=3")
+}
+
+func Test_MaxLayerCountRule_Boundary(t *testing.T) {
+	rule, err := NewMaxLayerCountRule("3")
+	require.NoError(t, err)
+
+	status, msg := rule.Evaluate(Stats{LayerCount: 3})
+	require.Equal(t, RuleStatus(RulePassed), status)
+	require.Empty(t, msg)
+
+	status, msg = rule.Evaluate(Stats{LayerCount: 4})
+	require.Equal(t, RuleStatus(RuleFailed), status)
+	require.Contains(t, msg, "layer-count=4 > threshold=3")
+
+	disabled, err := NewMaxLayerCountRule("disabled")
+	require.NoError(t, err)
+	status, _ = disabled.Evaluate(Stats{LayerCount: 100})
+	require.Equal(t, RuleStatus(RuleDisabled), status)
 }

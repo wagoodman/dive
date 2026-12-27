@@ -13,9 +13,10 @@ const (
 	ciKeyLowestEfficiencyThreshold = "lowestEfficiency"
 	ciKeyHighestWastedBytes        = "highestWastedBytes"
 	ciKeyHighestUserWastedPercent  = "highestUserWastedPercent"
+	ciKeyMaxLayerCount             = "maxLayerCount"
 )
 
-func Rules(lowerEfficiency, highestWastedBytes, highestUserWastedPercent string) ([]Rule, error) {
+func Rules(lowerEfficiency, highestWastedBytes, highestUserWastedPercent, maxLayerCount string) ([]Rule, error) {
 	var rules []Rule
 	var errs []error
 
@@ -36,6 +37,12 @@ func Rules(lowerEfficiency, highestWastedBytes, highestUserWastedPercent string)
 		errs = append(errs, err)
 	}
 	rules = append(rules, highestUserWastedPercentRule)
+
+	maxLayerCountRule, err := NewMaxLayerCountRule(maxLayerCount)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	rules = append(rules, maxLayerCountRule)
 
 	return rules, errors.Join(errs...)
 
@@ -89,6 +96,12 @@ type HighestWastedBytesRule struct {
 type HighestUserWastedPercentRule struct {
 	BaseRule
 	threshold float64
+}
+
+// MaxLayerCountRule checks if the number of layers with data is at most threshold
+type MaxLayerCountRule struct {
+	BaseRule
+	threshold int
 }
 
 func NewLowestEfficiencyRule(configValue string) (Rule, error) {
@@ -187,6 +200,41 @@ func (r *HighestUserWastedPercentRule) Evaluate(analysis Stats) (RuleStatus, str
 		return RuleFailed, fmt.Sprintf(
 			"too many bytes wasted, relative to the user bytes added (%%-user-wasted-bytes=%s > threshold=%v)",
 			formatAgainst(analysis.WastedUserPercent, func(v float64) bool { return v > r.threshold }), r.threshold)
+	}
+	return RulePassed, ""
+}
+
+// NewMaxLayerCountRule creates a new rule to check the number of layers with data
+func NewMaxLayerCountRule(configValue string) (Rule, error) {
+	if isRuleDisabled(configValue) {
+		return DisabledRule(ciKeyMaxLayerCount), nil
+	}
+
+	threshold, err := strconv.Atoi(configValue)
+	if err != nil {
+		return nil, fmt.Errorf("invalid %s config value, given %q: %v",
+			ciKeyMaxLayerCount, configValue, err)
+	}
+
+	if threshold < 0 {
+		return nil, fmt.Errorf("%s config value must be a non-negative integer, given '%d'",
+			ciKeyMaxLayerCount, threshold)
+	}
+
+	return &MaxLayerCountRule{
+		BaseRule: BaseRule{
+			key:         ciKeyMaxLayerCount,
+			configValue: configValue,
+		},
+		threshold: threshold,
+	}, nil
+}
+
+func (r *MaxLayerCountRule) Evaluate(analysis Stats) (RuleStatus, string) {
+	if analysis.LayerCount > r.threshold {
+		return RuleFailed, fmt.Sprintf(
+			"too many layers (layer-count=%d > threshold=%d)",
+			analysis.LayerCount, r.threshold)
 	}
 	return RulePassed, ""
 }

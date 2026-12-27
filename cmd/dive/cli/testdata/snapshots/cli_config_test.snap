@@ -39,6 +39,9 @@ rules:
   # highest allowable percentage of bytes wasted (as a ratio between 0-1), otherwise CI validation will fail. (env: DIVE_RULES_HIGHEST_USER_WASTED_PERCENT)
   highest-user-wasted-percent: '0.90'
 
+  # maximum allowable number of layers, otherwise CI validation will fail. (env: DIVE_RULES_MAX_LAYER_COUNT)
+  max-layer-count: '42'
+
 # Skip the interactive TUI and write the layer analysis statistics to a given file. (env: DIVE_JSON_PATH)
 json-path: ''
 

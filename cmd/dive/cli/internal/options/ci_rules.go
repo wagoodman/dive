@@ -21,6 +21,9 @@ type CIRules struct {
 	HighestUserWastedPercentString       string `yaml:"highest-user-wasted-percent" mapstructure:"highest-user-wasted-percent"`
 	LegacyHighestUserWastedPercentString string `yaml:"-" mapstructure:"highestUserWastedPercent"`
 
+	MaxLayerCountString       string `yaml:"max-layer-count" mapstructure:"max-layer-count"`
+	LegacyMaxLayerCountString string `yaml:"-" mapstructure:"maxLayerCount"`
+
 	List []ci.Rule `yaml:"-" mapstructure:"-"`
 
 	// flags is where the rule flags were registered, to tell which ones were given on the command line
@@ -32,6 +35,7 @@ func DefaultCIRules() CIRules {
 		LowestEfficiencyThresholdString: "0.9",
 		HighestWastedBytesString:        "disabled",
 		HighestUserWastedPercentString:  "0.1",
+		MaxLayerCountString:             "42",
 	}
 }
 
@@ -39,12 +43,14 @@ func (c *CIRules) DescribeFields(descriptions clio.FieldDescriptionSet) {
 	descriptions.Add(&c.LowestEfficiencyThresholdString, "lowest allowable image efficiency (as a ratio between 0-1), otherwise CI validation will fail.")
 	descriptions.Add(&c.HighestWastedBytesString, "highest allowable bytes wasted, otherwise CI validation will fail.")
 	descriptions.Add(&c.HighestUserWastedPercentString, "highest allowable percentage of bytes wasted (as a ratio between 0-1), otherwise CI validation will fail.")
+	descriptions.Add(&c.MaxLayerCountString, "maximum allowable number of layers, otherwise CI validation will fail.")
 }
 
 func (c *CIRules) AddFlags(flags clio.FlagSet) {
 	flags.StringVarP(&c.LowestEfficiencyThresholdString, "lowestEfficiency", "", "(only valid with --ci given) lowest allowable image efficiency (as a ratio between 0-1), otherwise CI validation will fail.")
 	flags.StringVarP(&c.HighestWastedBytesString, "highestWastedBytes", "", "(only valid with --ci given) highest allowable bytes wasted, otherwise CI validation will fail.")
 	flags.StringVarP(&c.HighestUserWastedPercentString, "highestUserWastedPercent", "", "(only valid with --ci given) highest allowable percentage of bytes wasted (as a ratio between 0-1), otherwise CI validation will fail.")
+	flags.StringVarP(&c.MaxLayerCountString, "maxLayerCount", "", "(only valid with --ci given) maximum allowable number of layers, otherwise CI validation will fail.")
 
 	if p, ok := flags.(interface{ PFlagSet() *pflag.FlagSet }); ok {
 		c.flags = p.PFlagSet()
@@ -62,6 +68,7 @@ func (c *CIRules) keys() []ruleKey {
 		{snake: "lowest-efficiency", camel: "lowestEfficiency", value: &c.LowestEfficiencyThresholdString, legacy: &c.LegacyLowestEfficiencyThresholdString},
 		{snake: "highest-wasted-bytes", camel: "highestWastedBytes", value: &c.HighestWastedBytesString, legacy: &c.LegacyHighestWastedBytesString},
 		{snake: "highest-user-wasted-percent", camel: "highestUserWastedPercent", value: &c.HighestUserWastedPercentString, legacy: &c.LegacyHighestUserWastedPercentString},
+		{snake: "max-layer-count", camel: "maxLayerCount", value: &c.MaxLayerCountString, legacy: &c.LegacyMaxLayerCountString},
 	}
 }
 
@@ -75,7 +82,7 @@ func (c *CIRules) explicit(r ruleKey) bool {
 }
 
 func (c CIRules) hasLegacyOptionsInUse() bool {
-	return c.LegacyLowestEfficiencyThresholdString != "" || c.LegacyHighestWastedBytesString != "" || c.LegacyHighestUserWastedPercentString != ""
+	return c.LegacyLowestEfficiencyThresholdString != "" || c.LegacyHighestWastedBytesString != "" || c.LegacyHighestUserWastedPercentString != "" || c.LegacyMaxLayerCountString != ""
 }
 
 func (c *CIRules) PostLoad() error {
@@ -93,7 +100,7 @@ func (c *CIRules) PostLoad() error {
 		}
 	}
 
-	rules, err := ci.Rules(c.LowestEfficiencyThresholdString, c.HighestWastedBytesString, c.HighestUserWastedPercentString)
+	rules, err := ci.Rules(c.LowestEfficiencyThresholdString, c.HighestWastedBytesString, c.HighestUserWastedPercentString, c.MaxLayerCountString)
 	if err != nil {
 		return err
 	}
