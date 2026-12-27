@@ -117,11 +117,15 @@ func layerInfo(img *image.Image) []Layer {
 			createdBy = history[histIdx].CreatedBy
 			histIdx++
 		}
+		var size uint64
+		if l.Metadata.Size > 0 {
+			size = uint64(l.Metadata.Size)
+		}
 		layers[idx] = Layer{
 			Index:   int(l.Metadata.Index),
 			Digest:  l.Metadata.Digest,
 			Command: strings.TrimPrefix(createdBy, "/bin/sh -c "),
-			Size:    uint64(l.Metadata.Size),
+			Size:    size,
 		}
 	}
 	return layers
