@@ -3,6 +3,7 @@ package dive
 import (
 	"archive/tar"
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -418,4 +419,31 @@ func TestAnalyze_Cancelled(t *testing.T) {
 	cancel()
 	_, err := Analyze(ctx, "legacy-save", imagefixture.Load(t, "legacy-save"))
 	assert.ErrorIs(t, err, context.Canceled)
+}
+
+func BenchmarkAnalyze(b *testing.B) {
+	for _, files := range []int{0, 4096} {
+		b.Run(fmt.Sprintf("files=%d", files), func(b *testing.B) {
+			var base, updates []imagefixture.Entry
+			for i := range files {
+				entry := imagefixture.Entry{Name: fmt.Sprintf("app/pkg%d/file%d", i/64, i), Content: "x"}
+				base = append(base, entry)
+				if i%8 == 0 {
+					updates = append(updates, entry)
+				}
+			}
+			img := imagefixture.LoadSpec(b, imagefixture.Spec{Layers: [][]imagefixture.Entry{base, updates}})
+			ctx := b.Context()
+			b.ReportAllocs()
+			for b.Loop() {
+				result, err := Analyze(ctx, "bench", img)
+				if err != nil {
+					b.Fatal(err)
+				}
+				if result.WastedBytes != uint64(len(updates)) || len(result.Inefficiencies) != len(updates) {
+					b.Fatal("unexpected waste")
+				}
+			}
+		})
+	}
 }

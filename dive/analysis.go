@@ -153,14 +153,12 @@ type pathEfficiency struct {
 // reachable while any name of the group still holds them in the final image, so they are only wasted once all are gone.
 func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Inefficiency, error) {
 	byPath := make(map[file.Path]*pathEfficiency)
-	var order []file.Path
 
 	record := func(p file.Path, size int64) {
 		data, ok := byPath[p]
 		if !ok {
 			data = &pathEfficiency{}
 			byPath[p] = data
-			order = append(order, p)
 		}
 		data.count++
 		data.cumulative += size
@@ -196,7 +194,9 @@ func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Ineffici
 				if err != nil {
 					return err
 				}
-				roots = append(roots, target)
+				if lower != nil {
+					roots = append(roots, target)
+				}
 				return nil
 			}
 			if !leaf {
@@ -206,7 +206,7 @@ func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Ineffici
 				}
 				return nil
 			}
-			if n.FileType != file.TypeDirectory {
+			if lower != nil && n.FileType != file.TypeDirectory {
 				roots = append(roots, p)
 			}
 			record(p, fileSize(img, n.Reference))
@@ -263,8 +263,7 @@ func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Ineffici
 
 	var wasted, discovered int64
 	var inefficiencies []Inefficiency
-	for _, p := range order {
-		data := byPath[p]
+	for p, data := range byPath {
 		waste := data.cumulative - data.final
 		wasted += waste
 		discovered += data.cumulative
