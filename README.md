@@ -255,7 +255,7 @@ if you are using an alternative runtime (Colima etc) then you may need to specif
 
 ## CI Integration
 
-When running dive with the environment variable `CI=true` then the dive UI will be bypassed and will instead analyze your docker image, giving it a pass/fail indication via return code. Currently there are three metrics supported via a `.dive-ci` file that you can put at the root of your repo:
+When running dive with the environment variable `CI=true` then the dive UI will be bypassed and will instead analyze your docker image, giving it a pass/fail indication via return code. Currently there are four metrics supported via a `.dive-ci` file that you can put at the root of your repo:
 ```
 rules:
   # If the efficiency is measured below X%, mark as failed.
@@ -270,6 +270,11 @@ rules:
   # Note: the base image layer is NOT included in the total image size.
   # Expressed as a ratio between 0-1.
   highestUserWastedPercent: 0.20
+
+  # If the image has more layers with data than X, mark as failed.
+  # Metadata-only instructions do not count as layers. Defaults to 42.
+  # Expressed as an integer.
+  max-layer-count: 42
 ```
 You can override the CI config path with the `--ci-config` option.
 

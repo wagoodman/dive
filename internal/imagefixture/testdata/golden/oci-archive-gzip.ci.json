@@ -17,9 +17,13 @@
         "lowestEfficiency": {
           "status": "PASS",
           "message": "0.9"
+        },
+        "maxLayerCount": {
+          "status": "PASS",
+          "message": "42"
         }
       },
-      "report": "Analysis:\n  efficiency:        100.00 %\n  wastedBytes:       0 bytes \n  userWastedPercent: 0 %\n\nInefficient Files: (None)\n\nEvaluation:\n  PASS  highestUserWastedPercent (0.1)\n  SKIP  highestWastedBytes (disabled)\n  PASS  lowestEfficiency (0.9)\n\nPASS [pass:2 skip:1]"
+      "report": "Analysis:\n  efficiency:        100.00 %\n  wastedBytes:       0 bytes \n  userWastedPercent: 0 %\n\nInefficient Files: (None)\n\nEvaluation:\n  PASS  highestUserWastedPercent (0.1)\n  SKIP  highestWastedBytes (disabled)\n  PASS  lowestEfficiency (0.9)\n  PASS  maxLayerCount (42)\n\nPASS [pass:3 skip:1]"
     },
     "dive-ci": {
       "pass": true,
@@ -35,9 +39,13 @@
         "lowestEfficiency": {
           "status": "PASS",
           "message": "0.95"
+        },
+        "maxLayerCount": {
+          "status": "SKIP",
+          "message": "disabled"
         }
       },
-      "report": "Analysis:\n  efficiency:        100.00 %\n  wastedBytes:       0 bytes \n  userWastedPercent: 0 %\n\nInefficient Files: (None)\n\nEvaluation:\n  PASS  highestUserWastedPercent (0.5)\n  PASS  highestWastedBytes (20Mb)\n  PASS  lowestEfficiency (0.95)\n\nPASS [pass:3]"
+      "report": "Analysis:\n  efficiency:        100.00 %\n  wastedBytes:       0 bytes \n  userWastedPercent: 0 %\n\nInefficient Files: (None)\n\nEvaluation:\n  PASS  highestUserWastedPercent (0.5)\n  PASS  highestWastedBytes (20Mb)\n  PASS  lowestEfficiency (0.95)\n  SKIP  maxLayerCount (disabled)\n\nPASS [pass:3 skip:1]"
     }
   }
 }

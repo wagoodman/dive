@@ -17,6 +17,8 @@ type Stats struct {
 	Efficiency        float64
 	WastedBytes       uint64
 	WastedUserPercent float64
+	// LayerCount is the number of layers with data
+	LayerCount int
 	// InefficientFiles is sorted largest first
 	InefficientFiles []ReferenceFile
 }
@@ -27,6 +29,7 @@ func NewStats(analysis *dive.Analysis) Stats {
 		Efficiency:        analysis.Efficiency,
 		WastedBytes:       analysis.WastedBytes,
 		WastedUserPercent: analysis.WastedUserPercent,
+		LayerCount:        len(analysis.Layers),
 	}
 	for _, ineff := range analysis.Inefficiencies {
 		stats.InefficientFiles = append(stats.InefficientFiles, ReferenceFile{

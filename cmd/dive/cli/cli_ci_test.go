@@ -45,6 +45,42 @@ func Test_CI_FlagsAndEnvOverrideCIConfig(t *testing.T) {
 	assert.Contains(t, combined, "PASS  highestUserWastedPercent (0.7)")
 }
 
+func Test_CI_MaxLayerCount(t *testing.T) {
+	t.Setenv("DIVE_CONFIG", "-")
+	// the archive's image has 14 layers
+	archive := "docker-archive:" + repoPath(t, ".data/test-docker-image.tar")
+
+	t.Run("fails when over the limit", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, ".dive-ci"), []byte("rules:\n  max-layer-count: 13\n"), 0o600))
+		cd(t, dir)
+		rootCmd := getTestCommand(t, archive+" --ci")
+		combined := Capture().WithStdout().WithStderr().Run(t, func() {
+			require.ErrorContains(t, rootCmd.Execute(), "evaluation failed")
+		})
+		assert.Contains(t, combined, "FAIL  maxLayerCount (too many layers (layer-count=14 > threshold=13))")
+	})
+
+	t.Run("passes at the limit", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, ".dive-ci"), []byte("rules:\n  max-layer-count: 14\n"), 0o600))
+		cd(t, dir)
+		rootCmd := getTestCommand(t, archive+" --ci")
+		combined := Capture().WithStdout().WithStderr().Run(t, func() {
+			require.NoError(t, rootCmd.Execute())
+		})
+		assert.Contains(t, combined, "PASS  maxLayerCount (14)")
+	})
+
+	t.Run("flag overrides the default", func(t *testing.T) {
+		rootCmd := getTestCommand(t, archive+" --ci --maxLayerCount 3 --lowestEfficiency 0 --highestUserWastedPercent 1")
+		combined := Capture().WithStdout().WithStderr().Run(t, func() {
+			require.ErrorContains(t, rootCmd.Execute(), "evaluation failed")
+		})
+		assert.Contains(t, combined, "FAIL  maxLayerCount (too many layers (layer-count=14 > threshold=3))")
+	})
+}
+
 func Test_CI_Fail(t *testing.T) {
 	requireDocker(t)
 	t.Setenv("DIVE_CONFIG", "./testdata/image-multi-layer-dockerfile/dive-fail.yaml")

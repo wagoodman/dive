@@ -19,9 +19,13 @@
         "lowestEfficiency": {
           "status": "FAIL",
           "message": "image efficiency is too low (efficiency=0.67 \u003c threshold=0.9)"
+        },
+        "maxLayerCount": {
+          "status": "PASS",
+          "message": "42"
         }
       },
-      "report": "Analysis:\n  efficiency:        66.67 %\n  wastedBytes:       100 bytes (100 B)\n  userWastedPercent: 50.00 %\n\nInefficient Files:\n  Count  Wasted Space  File Path\n  2      100 B         /opt/a\n\nEvaluation:\n  FAIL  highestUserWastedPercent (too many bytes wasted, relative to the user bytes added (%-user-wasted-bytes=0.50 \u003e threshold=0.1))\n  SKIP  highestWastedBytes (disabled)\n  FAIL  lowestEfficiency (image efficiency is too low (efficiency=0.67 \u003c threshold=0.9))\n\nFAIL [fail:2 skip:1]"
+      "report": "Analysis:\n  efficiency:        66.67 %\n  wastedBytes:       100 bytes (100 B)\n  userWastedPercent: 50.00 %\n\nInefficient Files:\n  Count  Wasted Space  File Path\n  2      100 B         /opt/a\n\nEvaluation:\n  FAIL  highestUserWastedPercent (too many bytes wasted, relative to the user bytes added (%-user-wasted-bytes=0.50 \u003e threshold=0.1))\n  SKIP  highestWastedBytes (disabled)\n  FAIL  lowestEfficiency (image efficiency is too low (efficiency=0.67 \u003c threshold=0.9))\n  PASS  maxLayerCount (42)\n\nFAIL [pass:1 fail:2 skip:1]"
     },
     "dive-ci": {
       "pass": false,
@@ -37,9 +41,13 @@
         "lowestEfficiency": {
           "status": "FAIL",
           "message": "image efficiency is too low (efficiency=0.67 \u003c threshold=0.95)"
+        },
+        "maxLayerCount": {
+          "status": "SKIP",
+          "message": "disabled"
         }
       },
-      "report": "Analysis:\n  efficiency:        66.67 %\n  wastedBytes:       100 bytes (100 B)\n  userWastedPercent: 50.00 %\n\nInefficient Files:\n  Count  Wasted Space  File Path\n  2      100 B         /opt/a\n\nEvaluation:\n  PASS  highestUserWastedPercent (0.5)\n  PASS  highestWastedBytes (20Mb)\n  FAIL  lowestEfficiency (image efficiency is too low (efficiency=0.67 \u003c threshold=0.95))\n\nFAIL [pass:2 fail:1]"
+      "report": "Analysis:\n  efficiency:        66.67 %\n  wastedBytes:       100 bytes (100 B)\n  userWastedPercent: 50.00 %\n\nInefficient Files:\n  Count  Wasted Space  File Path\n  2      100 B         /opt/a\n\nEvaluation:\n  PASS  highestUserWastedPercent (0.5)\n  PASS  highestWastedBytes (20Mb)\n  FAIL  lowestEfficiency (image efficiency is too low (efficiency=0.67 \u003c threshold=0.95))\n  SKIP  maxLayerCount (disabled)\n\nFAIL [pass:2 fail:1 skip:1]"
     }
   }
 }

@@ -61,11 +61,25 @@ func TestCI_PostLoad_ruleFileKeys(t *testing.T) {
   highestWastedBytes: 10MB
   highest-user-wasted-percent: disabled
   highestUserWastedPercent: 0.5
+  max-layer-count: 12
+  maxLayerCount: 99
 `)
 	assert.Equal(t, "0.99", c.Rules.LowestEfficiencyThresholdString)
 	assert.Equal(t, "10MB", c.Rules.HighestWastedBytesString)
 	// snake-case wins when both spellings are given
 	assert.Equal(t, "disabled", c.Rules.HighestUserWastedPercentString)
+	assert.Equal(t, "12", c.Rules.MaxLayerCountString)
+}
+
+func TestCI_PostLoad_maxLayerCountKeys(t *testing.T) {
+	// maxLayerCount is the camelCase alias for the max-layer-count rule
+	c := loadRulesFile(t, "rules:\n  maxLayerCount: 7\n")
+	assert.Equal(t, "7", c.Rules.MaxLayerCountString)
+
+	c = loadRulesFile(t, "rules:\n  max-layer-count: 5\n  maxLayerCount: 7\n")
+	assert.Equal(t, "5", c.Rules.MaxLayerCountString)
+
+	assert.Equal(t, "42", DefaultCIRules().MaxLayerCountString)
 }
 
 func TestCI_PostLoad_omittedRules(t *testing.T) {
@@ -74,11 +88,13 @@ func TestCI_PostLoad_omittedRules(t *testing.T) {
 	assert.Equal(t, "0.5", c.Rules.LowestEfficiencyThresholdString)
 	assert.Equal(t, "disabled", c.Rules.HighestWastedBytesString)
 	assert.Equal(t, "disabled", c.Rules.HighestUserWastedPercentString)
+	assert.Equal(t, "disabled", c.Rules.MaxLayerCountString)
 
 	// a file without rules doesn't change anything
 	c = loadRulesFile(t, "# nothing here\n")
 	assert.Equal(t, DefaultCIRules().LowestEfficiencyThresholdString, c.Rules.LowestEfficiencyThresholdString)
 	assert.Equal(t, DefaultCIRules().HighestUserWastedPercentString, c.Rules.HighestUserWastedPercentString)
+	assert.Equal(t, DefaultCIRules().MaxLayerCountString, c.Rules.MaxLayerCountString)
 }
 
 func TestCI_PostLoad_missingConfigPath(t *testing.T) {
