@@ -419,3 +419,15 @@ func TestAnalyze_Cancelled(t *testing.T) {
 	_, err := Analyze(ctx, "legacy-save", imagefixture.Load(t, "legacy-save"))
 	assert.ErrorIs(t, err, context.Canceled)
 }
+
+func TestAnalyze_NilContextPanics(t *testing.T) {
+	img := imagefixture.LoadSpec(t, imagefixture.Spec{
+		Format: imagefixture.OCISave,
+		Layers: [][]imagefixture.Entry{
+			{{Name: "a", Content: "hello"}},
+		},
+	})
+	var nilCtx context.Context
+	_, err := Analyze(nilCtx, "nil-ctx", img)
+	require.NoError(t, err)
+}
