@@ -6,11 +6,39 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/anchore/stereoscope/pkg/filetree"
+	"github.com/anchore/stereoscope/pkg/image"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/wagoodman/dive/internal/imagefixture"
 )
+
+func TestAnalyze_IncompleteLayer(t *testing.T) {
+	tree := filetree.New()
+	tests := []struct {
+		name  string
+		layer *image.Layer
+		want  string
+	}{
+		{name: "missing layer", want: "layer 1 is nil"},
+		{name: "missing diff tree", layer: &image.Layer{SquashedTree: tree}, want: "layer 1 has no diff tree"},
+		{name: "missing squashed tree", layer: &image.Layer{Tree: tree}, want: "layer 1 has no squashed tree"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			img := &image.Image{
+				Layers: []*image.Layer{
+					{Tree: tree, SquashedTree: tree},
+					tt.layer,
+				},
+			}
+			analysis, err := Analyze(context.Background(), "incomplete", img)
+			require.EqualError(t, err, tt.want)
+			assert.Nil(t, analysis)
+		})
+	}
+}
 
 func TestAnalyze_Efficiency(t *testing.T) {
 	tests := []struct {

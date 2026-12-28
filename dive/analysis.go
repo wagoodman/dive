@@ -61,9 +61,20 @@ type Inefficiency struct {
 }
 
 // Analyze derives layer info and efficiency stats from an already read stereoscope image. ref only labels the result.
+// A nil layer or a missing layer file tree returns an error.
 func Analyze(ctx context.Context, ref string, img *image.Image) (*Analysis, error) {
 	if img == nil {
 		return nil, fmt.Errorf("no image to analyze")
+	}
+	for i, layer := range img.Layers {
+		switch {
+		case layer == nil:
+			return nil, fmt.Errorf("layer %d is nil", i)
+		case layer.Tree == nil:
+			return nil, fmt.Errorf("layer %d has no diff tree", i)
+		case layer.SquashedTree == nil:
+			return nil, fmt.Errorf("layer %d has no squashed tree", i)
+		}
 	}
 
 	layers := layerInfo(img)
