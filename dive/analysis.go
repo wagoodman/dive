@@ -62,6 +62,9 @@ type Inefficiency struct {
 
 // Analyze derives layer info and efficiency stats from an already read stereoscope image. ref only labels the result.
 func Analyze(ctx context.Context, ref string, img *image.Image) (*Analysis, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if img == nil {
 		return nil, fmt.Errorf("no image to analyze")
 	}
