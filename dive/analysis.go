@@ -167,7 +167,7 @@ func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Ineffici
 		data.final = size
 	}
 
-	// each in-layer hardlink paired with the name tar wrote first in its group
+	// each hardlink paired with the name tar wrote first in its group
 	type hardlink struct{ first, link *filenode.FileNode }
 	var hardlinks []hardlink
 
@@ -217,7 +217,9 @@ func imageEfficiency(ctx context.Context, img *image.Image) (float64, []Ineffici
 				if !ok || hdr.Typeflag != tar.TypeLink {
 					break
 				}
-				f := l.Tree.TreeReader().Node(filenode.IDByPath(file.Path(path.Clean("/" + hdr.Linkname))))
+				// resolve each link as of its own layer, before a later layer can replace its target
+				layer := img.FileCatalog.Layer(*ref)
+				f := layer.SquashedTree.TreeReader().Node(filenode.IDByPath(file.Path(path.Clean("/" + hdr.Linkname))))
 				if f == nil {
 					first = nil
 					break
