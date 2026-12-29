@@ -323,6 +323,19 @@ func TestAnalyze_HardlinkGroups(t *testing.T) {
 			upper: [][]imagefixture.Entry{{{Name: ".wh.b"}}},
 		},
 		{
+			name:  "link to a lower layer, first name removed",
+			base:  base[:1],
+			upper: [][]imagefixture.Entry{base[1:], {{Name: ".wh.a"}}},
+		},
+		{
+			name: "link to a lower link after the first name was overwritten",
+			upper: [][]imagefixture.Entry{
+				{{Name: "a", Content: "new"}},
+				{{Name: "c", Type: tar.TypeLink, Linkname: "b"}},
+				{{Name: ".wh.b"}},
+			},
+		},
+		{
 			name:           "every name removed",
 			upper:          [][]imagefixture.Entry{{{Name: ".wh.a"}}, {{Name: ".wh.b"}}},
 			inefficiencies: []Inefficiency{{Path: "/a", Count: 2, SizeBytes: 1000}},
