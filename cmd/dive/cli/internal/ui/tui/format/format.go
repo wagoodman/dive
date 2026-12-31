@@ -69,6 +69,9 @@ func init() {
 }
 
 func RenderNoHeader(width int, selected bool) string {
+	if width < 0 {
+		width = 0
+	}
 	if selected {
 		return strings.Repeat(selectedFillStr, width)
 	}
