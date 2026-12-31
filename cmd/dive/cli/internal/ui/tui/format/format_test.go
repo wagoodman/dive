@@ -15,3 +15,10 @@ func TestRenderHeader_fillsWidth(t *testing.T) {
 		require.Equal(t, 40, runewidth.StringWidth(header), "selected=%v: %q", selected, header)
 	}
 }
+
+func TestRenderNoHeader_negativeWidth(t *testing.T) {
+	for _, selected := range []bool{true, false} {
+		require.Equal(t, "", RenderNoHeader(-5, selected), "selected=%v", selected)
+		require.Equal(t, "", RenderNoHeader(0, selected), "selected=%v", selected)
+	}
+}
